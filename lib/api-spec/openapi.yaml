@@ -1,15 +1,18 @@
 openapi: 3.1.0
 info:
-  # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: Twitter Bookmarks Manager API
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: bookmarks
+    description: Bookmark operations
+  - name: categories
+    description: Category operations
 paths:
   /healthz:
     get:
@@ -24,6 +27,288 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  /bookmarks:
+    get:
+      operationId: getBookmarks
+      tags: [bookmarks]
+      summary: List all bookmarks
+      parameters:
+        - name: category
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: search
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: page
+          in: query
+          required: false
+          schema:
+            type: integer
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: List of bookmarks
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BookmarkListResponse"
+    post:
+      operationId: createBookmarks
+      tags: [bookmarks]
+      summary: Import bookmarks
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateBookmarksBody"
+      responses:
+        "201":
+          description: Bookmarks imported
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ImportResult"
+        "400":
+          description: Bad request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /bookmarks/{id}:
+    get:
+      operationId: getBookmark
+      tags: [bookmarks]
+      summary: Get a bookmark by ID
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Bookmark
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Bookmark"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    patch:
+      operationId: updateBookmark
+      tags: [bookmarks]
+      summary: Update a bookmark
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateBookmarkBody"
+      responses:
+        "200":
+          description: Updated bookmark
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Bookmark"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    delete:
+      operationId: deleteBookmark
+      tags: [bookmarks]
+      summary: Delete a bookmark
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /bookmarks/export:
+    get:
+      operationId: exportBookmarks
+      tags: [bookmarks]
+      summary: Export bookmarks as JSON or CSV
+      parameters:
+        - name: format
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [json, csv]
+        - name: category
+          in: query
+          required: false
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Exported data
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BookmarkListResponse"
+
+  /bookmarks/categorize:
+    post:
+      operationId: categorizeBookmarks
+      tags: [bookmarks]
+      summary: Auto-categorize bookmarks using AI
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CategorizeBody"
+      responses:
+        "200":
+          description: Categorized bookmarks
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CategorizeResult"
+        "400":
+          description: Bad request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /categories:
+    get:
+      operationId: getCategories
+      tags: [categories]
+      summary: List all categories
+      responses:
+        "200":
+          description: List of categories
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Category"
+    post:
+      operationId: createCategory
+      tags: [categories]
+      summary: Create a category
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateCategoryBody"
+      responses:
+        "201":
+          description: Created category
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Category"
+        "400":
+          description: Bad request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /categories/{id}:
+    patch:
+      operationId: updateCategory
+      tags: [categories]
+      summary: Update a category
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateCategoryBody"
+      responses:
+        "200":
+          description: Updated category
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Category"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    delete:
+      operationId: deleteCategory
+      tags: [categories]
+      summary: Delete a category
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /stats:
+    get:
+      operationId: getStats
+      tags: [bookmarks]
+      summary: Get bookmarks statistics
+      responses:
+        "200":
+          description: Stats
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Stats"
+
 components:
   schemas:
     HealthStatus:
@@ -34,3 +319,258 @@ components:
       required:
         - status
 
+    Bookmark:
+      type: object
+      properties:
+        id:
+          type: integer
+        tweetId:
+          type: string
+        text:
+          type: string
+        authorName:
+          type: string
+        authorHandle:
+          type: string
+        authorAvatar:
+          type: ["string", "null"]
+        tweetUrl:
+          type: string
+        bookmarkedAt:
+          type: ["string", "null"]
+        mediaUrls:
+          type: array
+          items:
+            type: string
+        likeCount:
+          type: ["integer", "null"]
+        retweetCount:
+          type: ["integer", "null"]
+        replyCount:
+          type: ["integer", "null"]
+        categoryId:
+          type: ["integer", "null"]
+        categoryName:
+          type: ["string", "null"]
+        notes:
+          type: ["string", "null"]
+        tags:
+          type: array
+          items:
+            type: string
+        createdAt:
+          type: string
+      required:
+        - id
+        - tweetId
+        - text
+        - authorName
+        - authorHandle
+        - tweetUrl
+        - mediaUrls
+        - tags
+        - createdAt
+
+    BookmarkListResponse:
+      type: object
+      properties:
+        bookmarks:
+          type: array
+          items:
+            $ref: "#/components/schemas/Bookmark"
+        total:
+          type: integer
+        page:
+          type: integer
+        limit:
+          type: integer
+      required:
+        - bookmarks
+        - total
+        - page
+        - limit
+
+    CreateBookmarksBody:
+      type: object
+      properties:
+        bookmarks:
+          type: array
+          items:
+            $ref: "#/components/schemas/ImportBookmarkItem"
+      required:
+        - bookmarks
+
+    ImportBookmarkItem:
+      type: object
+      properties:
+        tweetId:
+          type: string
+        text:
+          type: string
+        authorName:
+          type: string
+        authorHandle:
+          type: string
+        authorAvatar:
+          type: ["string", "null"]
+        tweetUrl:
+          type: string
+        bookmarkedAt:
+          type: ["string", "null"]
+        mediaUrls:
+          type: array
+          items:
+            type: string
+        likeCount:
+          type: ["integer", "null"]
+        retweetCount:
+          type: ["integer", "null"]
+        replyCount:
+          type: ["integer", "null"]
+      required:
+        - tweetId
+        - text
+        - authorName
+        - authorHandle
+        - tweetUrl
+
+    ImportResult:
+      type: object
+      properties:
+        imported:
+          type: integer
+        skipped:
+          type: integer
+        total:
+          type: integer
+      required:
+        - imported
+        - skipped
+        - total
+
+    UpdateBookmarkBody:
+      type: object
+      properties:
+        categoryId:
+          type: ["integer", "null"]
+        notes:
+          type: ["string", "null"]
+        tags:
+          type: array
+          items:
+            type: string
+
+    CategorizeBody:
+      type: object
+      properties:
+        bookmarkIds:
+          type: array
+          items:
+            type: integer
+      required:
+        - bookmarkIds
+
+    CategorizeResult:
+      type: object
+      properties:
+        updated:
+          type: integer
+        results:
+          type: array
+          items:
+            type: object
+            properties:
+              bookmarkId:
+                type: integer
+              categoryId:
+                type: integer
+              categoryName:
+                type: string
+            required:
+              - bookmarkId
+              - categoryId
+              - categoryName
+      required:
+        - updated
+        - results
+
+    Category:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        color:
+          type: ["string", "null"]
+        description:
+          type: ["string", "null"]
+        count:
+          type: integer
+        createdAt:
+          type: string
+      required:
+        - id
+        - name
+        - count
+        - createdAt
+
+    CreateCategoryBody:
+      type: object
+      properties:
+        name:
+          type: string
+        color:
+          type: ["string", "null"]
+        description:
+          type: ["string", "null"]
+      required:
+        - name
+
+    UpdateCategoryBody:
+      type: object
+      properties:
+        name:
+          type: string
+        color:
+          type: ["string", "null"]
+        description:
+          type: ["string", "null"]
+
+    Stats:
+      type: object
+      properties:
+        total:
+          type: integer
+        categorized:
+          type: integer
+        uncategorized:
+          type: integer
+        byCategory:
+          type: array
+          items:
+            type: object
+            properties:
+              categoryId:
+                type: integer
+              categoryName:
+                type: string
+              count:
+                type: integer
+            required:
+              - categoryId
+              - categoryName
+              - count
+      required:
+        - total
+        - categorized
+        - uncategorized
+        - byCategory
+
+    ErrorResponse:
+      type: object
+      properties:
+        error:
+          type: string
+      required:
+        - error

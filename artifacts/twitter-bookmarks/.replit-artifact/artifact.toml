@@ -1,0 +1,31 @@
+kind = "web"
+previewPath = "/"
+title = "Twitter Bookmarks Manager"
+version = "1.0.0"
+id = "artifacts/twitter-bookmarks"
+router = "path"
+
+[[integratedSkills]]
+name = "react-vite"
+version = "1.0.0"
+
+[[services]]
+localPort = 19995
+name = "web"
+paths = ["/"]
+
+[services.development]
+run = "pnpm --filter @workspace/twitter-bookmarks run dev"
+
+[services.env]
+PORT = "19995"
+BASE_PATH = "/"
+
+[services.production]
+build = ["pnpm", "--filter", "@workspace/twitter-bookmarks", "run", "build"]
+publicDir = "artifacts/twitter-bookmarks/dist/public"
+serve = "static"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
