@@ -1,123 +1,185 @@
 /**
- * Twitter/X Bookmarks Collector Script
- * 
- * Instructions:
- * 1. Go to https://twitter.com/bookmarks (or https://x.com/bookmarks)
- * 2. Open the browser's developer console (F12 or Ctrl+Shift+I, then click "Console")
+ * Twitter/X Bookmarks Auto-Collector Script v2
+ *
+ * HOW TO USE:
+ * 1. Go to https://x.com/i/bookmarks
+ * 2. Open DevTools console (F12 → Console tab)
  * 3. Paste this entire script and press Enter
- * 4. Scroll through ALL your bookmarks while the script runs
- * 5. When done scrolling, type: exportBookmarks() in the console and press Enter
- * 6. A JSON file will be downloaded - import it into the app!
+ * 4. Wait — it will scroll automatically and download the JSON when done!
+ *
+ * DO NOT interact with the page while it runs.
  */
 
-(function() {
+(async function () {
+  const SCROLL_DELAY = 1800;      // ms between each scroll step
+  const END_RETRIES = 5;          // how many times to retry before declaring "end of list"
+  const SCROLL_AMOUNT = 1200;     // pixels per scroll step
+
   const collected = new Map();
+  let endRetries = 0;
+  let lastCount = 0;
+  let running = true;
 
-  function extractTweetData(article) {
-    try {
-      const tweetIdMatch = article.querySelector('a[href*="/status/"]');
-      if (!tweetIdMatch) return null;
-
-      const href = tweetIdMatch.getAttribute('href');
-      const tweetIdExtract = href.match(/\/status\/(\d+)/);
-      if (!tweetIdExtract) return null;
-      const tweetId = tweetIdExtract[1];
-
-      if (collected.has(tweetId)) return null;
-
-      const authorLink = article.querySelector('a[href^="/"][role="link"]');
-      const authorHandle = authorLink ? authorLink.getAttribute('href').replace('/', '') : 'unknown';
-
-      const authorNameEl = article.querySelector('[data-testid="User-Name"] span span');
-      const authorName = authorNameEl ? authorNameEl.textContent.trim() : authorHandle;
-
-      const avatarEl = article.querySelector('[data-testid="Tweet-User-Avatar"] img');
-      const authorAvatar = avatarEl ? avatarEl.getAttribute('src') : null;
-
-      const textEl = article.querySelector('[data-testid="tweetText"]');
-      const text = textEl ? textEl.textContent.trim() : '';
-
-      const tweetUrl = `https://twitter.com/${authorHandle}/status/${tweetId}`;
-
-      const mediaEls = article.querySelectorAll('[data-testid="tweetPhoto"] img, video');
-      const mediaUrls = Array.from(mediaEls)
-        .map(el => el.getAttribute('src') || el.getAttribute('poster') || '')
-        .filter(Boolean);
-
-      const likesEl = article.querySelector('[data-testid="like"] span span');
-      const retweetsEl = article.querySelector('[data-testid="retweet"] span span');
-      const repliesEl = article.querySelector('[data-testid="reply"] span span');
-
-      function parseCount(str) {
-        if (!str) return null;
-        str = str.trim().replace(',', '');
-        if (str.endsWith('K')) return Math.round(parseFloat(str) * 1000);
-        if (str.endsWith('M')) return Math.round(parseFloat(str) * 1000000);
-        return parseInt(str) || null;
-      }
-
-      const timeEl = article.querySelector('time');
-      const bookmarkedAt = timeEl ? timeEl.getAttribute('datetime') : null;
-
-      return {
-        tweetId,
-        text,
-        authorName,
-        authorHandle,
-        authorAvatar,
-        tweetUrl,
-        bookmarkedAt,
-        mediaUrls,
-        likeCount: parseCount(likesEl?.textContent),
-        retweetCount: parseCount(retweetsEl?.textContent),
-        replyCount: parseCount(repliesEl?.textContent),
-      };
-    } catch (e) {
-      return null;
-    }
+  function log(msg) {
+    console.log(`%c[Bookmark Collector] ${msg}`, 'color: #1d9bf0; font-weight: bold');
   }
 
-  function scanPage() {
+  function extractTweets() {
     const articles = document.querySelectorAll('article[data-testid="tweet"]');
-    let newCount = 0;
+    let added = 0;
+
     articles.forEach(article => {
-      const data = extractTweetData(article);
-      if (data) {
-        collected.set(data.tweetId, data);
-        newCount++;
+      try {
+        const statusLink = article.querySelector('a[href*="/status/"]');
+        if (!statusLink) return;
+
+        const href = statusLink.getAttribute('href') || statusLink.href;
+        const tweetIdMatch = href.match(/\/status\/(\d+)/);
+        if (!tweetIdMatch) return;
+
+        const tweetId = tweetIdMatch[1];
+        if (collected.has(tweetId)) return;
+
+        // Author handle — look for the @handle link
+        let authorHandle = '';
+        let authorName = '';
+        const userNameEl = article.querySelector('[data-testid="User-Name"]');
+        if (userNameEl) {
+          const spans = userNameEl.querySelectorAll('span');
+          // First non-empty span with actual text is the display name
+          for (const s of spans) {
+            const t = s.textContent.trim();
+            if (t && !t.startsWith('@') && !authorName) authorName = t;
+            if (t.startsWith('@') && !authorHandle) authorHandle = t;
+          }
+          // Fallback — grab from a link href
+          if (!authorHandle) {
+            const link = userNameEl.querySelector('a[href^="/"]');
+            if (link) authorHandle = '@' + link.getAttribute('href').replace('/', '');
+          }
+        }
+
+        // Reconstruct tweetUrl
+        const authorSlug = authorHandle.replace('@', '') || 'i';
+        const tweetUrl = `https://x.com/${authorSlug}/status/${tweetId}`;
+
+        // Tweet text
+        const textEl = article.querySelector('[data-testid="tweetText"]');
+        const text = textEl ? textEl.innerText.trim() : '';
+
+        // Avatar
+        const avatarEl = article.querySelector('[data-testid="Tweet-User-Avatar"] img');
+        const authorAvatar = avatarEl ? avatarEl.src : null;
+
+        // Media
+        const mediaUrls = [];
+        article.querySelectorAll('[data-testid="tweetPhoto"] img, video[poster]').forEach(el => {
+          const src = el.src || el.getAttribute('poster') || '';
+          if (src) mediaUrls.push(src);
+        });
+
+        // Metrics
+        function parseCount(str) {
+          if (!str) return null;
+          str = str.trim().replace(/,/g, '');
+          if (str.endsWith('K')) return Math.round(parseFloat(str) * 1000);
+          if (str.endsWith('M')) return Math.round(parseFloat(str) * 1_000_000);
+          const n = parseInt(str);
+          return isNaN(n) ? null : n;
+        }
+
+        const likeEl = article.querySelector('[data-testid="like"] [data-testid="app-text-transition-container"] span');
+        const rtEl = article.querySelector('[data-testid="retweet"] [data-testid="app-text-transition-container"] span');
+        const replyEl = article.querySelector('[data-testid="reply"] [data-testid="app-text-transition-container"] span');
+
+        // Timestamp
+        const timeEl = article.querySelector('time');
+        const bookmarkedAt = timeEl ? timeEl.getAttribute('datetime') : null;
+
+        collected.set(tweetId, {
+          tweetId,
+          text,
+          authorName,
+          authorHandle,
+          authorAvatar,
+          tweetUrl,
+          bookmarkedAt,
+          mediaUrls,
+          likeCount: parseCount(likeEl?.textContent),
+          retweetCount: parseCount(rtEl?.textContent),
+          replyCount: parseCount(replyEl?.textContent),
+        });
+
+        added++;
+      } catch (e) {
+        // skip malformed articles silently
       }
     });
-    if (newCount > 0) {
-      console.log(`📚 Collected ${collected.size} bookmarks total (${newCount} new)`);
-    }
+
+    return added;
   }
 
-  // Observe DOM changes for new tweets loaded on scroll
-  const observer = new MutationObserver(() => scanPage());
-  observer.observe(document.body, { childList: true, subtree: true });
-
-  // Initial scan
-  scanPage();
-  console.log('🔍 Twitter Bookmarks Collector started!');
-  console.log('👇 Scroll through all your bookmarks...');
-  console.log('✅ When done, type: exportBookmarks()');
-
-  // Export function
-  window.exportBookmarks = function() {
+  function downloadJSON() {
     const bookmarks = Array.from(collected.values());
-    const data = JSON.stringify({ bookmarks }, null, 2);
-    const blob = new Blob([data], { type: 'application/json' });
+    const json = JSON.stringify({ bookmarks }, null, 2);
+    const blob = new Blob([json], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `twitter-bookmarks-${new Date().toISOString().split('T')[0]}.json`;
+    a.download = `x-bookmarks-${new Date().toISOString().split('T')[0]}.json`;
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
     URL.revokeObjectURL(url);
-    console.log(`✅ Exported ${bookmarks.length} bookmarks!`);
-    return bookmarks.length;
+    log(`✅ Done! Downloaded ${bookmarks.length} bookmarks as JSON.`);
+    log('📥 Import the file into your Bookmark Manager app!');
+  }
+
+  function isAtBottom() {
+    return window.innerHeight + window.scrollY >= document.body.scrollHeight - 200;
+  }
+
+  // Stop handle exposed globally
+  window.stopCollector = () => {
+    running = false;
+    log('Stopped by user. Downloading what was collected...');
+    downloadJSON();
   };
 
-  console.log(`✅ Ready! Currently at ${collected.size} bookmarks.`);
+  log('🚀 Started! Auto-scrolling to collect all bookmarks...');
+  log('👉 Type stopCollector() in the console to stop early.');
+
+  // Initial extraction of already-visible tweets
+  extractTweets();
+
+  while (running) {
+    await new Promise(r => setTimeout(r, SCROLL_DELAY));
+
+    // Scroll down
+    window.scrollBy({ top: SCROLL_AMOUNT, behavior: 'smooth' });
+
+    // Wait for potential lazy loading after scroll
+    await new Promise(r => setTimeout(r, SCROLL_DELAY));
+
+    // Extract newly visible tweets
+    extractTweets();
+
+    log(`📚 Collected ${collected.size} bookmarks so far...`);
+
+    // Check if we've stopped finding new bookmarks
+    if (collected.size === lastCount && isAtBottom()) {
+      endRetries++;
+      log(`⏳ No new bookmarks found (attempt ${endRetries}/${END_RETRIES})...`);
+      if (endRetries >= END_RETRIES) {
+        log('🏁 Reached the end of bookmarks!');
+        running = false;
+      }
+    } else {
+      endRetries = 0;
+    }
+
+    lastCount = collected.size;
+  }
+
+  downloadJSON();
 })();
