@@ -1,0 +1,109 @@
+{
+  "bookmarks": [
+    {
+      "tweetId": "2032081849451770139",
+      "text": "MÁS PLANTILLAS (en el tweet citado tienen las primeras)\nSnorlax\n(๑-_-๑)\n\nMudkip\n° 𓎟 ° \n\nWoobbuffet\n>﹏<\nა ૮\n\nQuagsire\n•__..__•\n\nMakuhita\n(｡◝‿◜｡)\n\nMimikyu\n⧨ ⧩\n 　\n\n /⧫ ⧫\\ ▛\n\nGreninja\n◥θ┴θ◤\n\nMagnemite\n⊃(⊙)⊂\n\nPoliwag \n.ﾟ꩜ﾟ \nChikorita\nꪜ⎰മ ̮മ𐬦",
+      "authorName": "𝐂𝐲𝐧",
+      "authorHandle": "@toxcynart",
+      "authorAvatar": "https://pbs.twimg.com/profile_images/2022808440137986048/c8dihzKL_x96.jpg",
+      "tweetUrl": "https://x.com/toxcynart/status/2032081849451770139",
+      "bookmarkedAt": "2026-03-12T13:10:41.000Z",
+      "mediaUrls": [
+        "https://pbs.twimg.com/media/HDK6N46XcAA08vQ?format=jpg&name=medium"
+      ],
+      "likeCount": 5,
+      "retweetCount": 727,
+      "replyCount": 44
+    },
+    {
+      "tweetId": "2031938894485434557",
+      "text": "can i catch a fuckin break",
+      "authorName": "just a girl ‧˚꒰꒱༘⋆",
+      "authorHandle": "@sammycore333",
+      "authorAvatar": "https://pbs.twimg.com/profile_images/2031159338329616384/fhoM4Y2D_x96.jpg",
+      "tweetUrl": "https://x.com/sammycore333/status/2031938894485434557",
+      "bookmarkedAt": "2026-03-12T03:42:38.000Z",
+      "mediaUrls": [
+        "https://video.twimg.com/tweet_video/HDLlpyba0AAkXvK.mp4",
+        "https://pbs.twimg.com/tweet_video_thumb/HDLlpyba0AAkXvK.jpg"
+      ],
+      "likeCount": null,
+      "retweetCount": null,
+      "replyCount": 28
+    },
+    {
+      "tweetId": "2031831260394385877",
+      "text": "Existential Cry",
+      "authorName": "1mposter",
+      "authorHandle": "@_1mposter",
+      "authorAvatar": "https://pbs.twimg.com/profile_images/1945933838649069568/S5_sVcoV_x96.jpg",
+      "tweetUrl": "https://x.com/_1mposter/status/2031831260394385877",
+      "bookmarkedAt": "2026-03-11T20:34:56.000Z",
+      "mediaUrls": [
+        "https://video.twimg.com/tweet_video/HDKC84hWMAIGTZu.mp4",
+        "https://pbs.twimg.com/tweet_video_thumb/HDKC84hWMAIGTZu.jpg"
+      ],
+      "likeCount": null,
+      "retweetCount": 18,
+      "replyCount": 5
+    },
+    {
+      "tweetId": "2031400294022558104",
+      "text": "Durante décadas, o autismo foi considerado uma condição rara e pouco compreendida. Quando a psicóloga britânica Uta Frith iniciou suas pesquisas nos anos 1960, muitos especialistas ainda classificavam o quadro como “psicose infantil”. Ao longo de sua carreira, ela ajudou a",
+      "authorName": "JAMES WEBB",
+      "authorHandle": "@jameswebb_nasa",
+      "authorAvatar": "https://pbs.twimg.com/profile_images/1478215358460968964/xgsy62gR_x96.jpg",
+      "tweetUrl": "https://x.com/jameswebb_nasa/status/2031400294022558104",
+      "bookmarkedAt": "2026-03-10T16:02:26.000Z",
+      "mediaUrls": [
+        "https://pbs.twimg.com/media/HC43pzuWgAAdXQm?format=jpg&name=medium"
+      ],
+      "likeCount": null,
+      "retweetCount": 362,
+      "replyCount": 45
+    },
+    {
+      "tweetId": "2031213482746769513",
+      "text": "Show me an aesthetically better looking phone than this, I'll wait.",
+      "authorName": "Tech Bharat (Nitin Agarwal)",
+      "authorHandle": "@techbharat",
+      "authorAvatar": "https://pbs.twimg.com/profile_images/1993150549886484483/6tMEPCWs_x96.jpg",
+      "tweetUrl": "https://x.com/techbharat/status/2031213482746769513",
+      "bookmarkedAt": "2026-03-10T03:40:07.000Z",
+      "mediaUrls": [
+        "https://pbs.twimg.com/ext_tw_video_thumb/2031213435598655488/pu/img/yZ6uaCxmQ-SBL0JA.jpg",
+        "https://pbs.twimg.com/ext_tw_video_thumb/2031213435598655488/pu/img/yZ6uaCxmQ-SBL0JA.jpg"
+      ],
+      "likeCount": null,
+      "retweetCount": 2,
+      "replyCount": 624
+    },
+    {
+      "tweetId": "2026415441149571095",
+      "text": "We rebuilt Next.js in a week. No, really.\n\nThe team ported the framework to run natively on Workers to prove what’s possible with edge-first architecture. Dive into the technical hurdles we solved to eliminate Node.js dependencies.",
+      "authorName": "Cloudflare",
+      "authorHandle": "@Cloudflare",
+      "authorAvatar": "https://pbs.twimg.com/profile_images/2016613099034345472/zHWjcVEQ_x96.jpg",
+      "tweetUrl": "https://x.com/Cloudflare/status/2026415441149571095",
+      "bookmarkedAt": "2026-02-24T21:54:24.000Z",
+      "mediaUrls": [],
+      "likeCount": 5,
+      "retweetCount": 888,
+      "replyCount": 175
+    },
+    {
+      "tweetId": "2028962545147556139",
+      "text": "Stop. Stop it. Stop it now",
+      "authorName": "Simulator di tutti i Simulatori",
+      "authorHandle": "@fleshsimulator",
+      "authorAvatar": "https://pbs.twimg.com/profile_images/2024441566236950528/Dy3NIKuO_x96.jpg",
+      "tweetUrl": "https://x.com/fleshsimulator/status/2028962545147556139",
+      "bookmarkedAt": "2026-03-03T22:35:41.000Z",
+      "mediaUrls": [
+        "https://pbs.twimg.com/amplify_video_thumb/2028783572098703360/img/e_5wDUCeeA3ba6gF.jpg",
+        "https://pbs.twimg.com/amplify_video_thumb/2028783572098703360/img/e_5wDUCeeA3ba6gF.jpg"
+      ],
+      "likeCount": 14,
+      "retweetCount": 868,
+      "replyCount": 224
+    },
