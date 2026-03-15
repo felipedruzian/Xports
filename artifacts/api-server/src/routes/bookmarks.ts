@@ -116,6 +116,32 @@ router.get("/bookmarks/categorize", async (_req, res): Promise<void> => {
   res.status(405).json({ error: "Use POST to categorize" });
 });
 
+function detectMediaType(mediaUrls: string[]): "Vídeo" | "GIF" | "Foto" | "Sem mídia" {
+  if (!mediaUrls || mediaUrls.length === 0) return "Sem mídia";
+  const urls = mediaUrls.join(" ");
+  if (/amplify_video|ext_tw_video/.test(urls)) return "Vídeo";
+  if (/tweet_video/.test(urls)) return "GIF";
+  if (/pbs\.twimg\.com\/media\//.test(urls)) return "Foto";
+  return "Sem mídia";
+}
+
+async function ensureCategory(
+  name: string,
+  color: string,
+  existingCategories: (typeof categoriesTable.$inferSelect)[]
+) {
+  let cat = existingCategories.find((c) => c.name.toLowerCase() === name.toLowerCase());
+  if (!cat) {
+    const [newCat] = await db
+      .insert(categoriesTable)
+      .values({ name, color })
+      .returning();
+    cat = newCat;
+    existingCategories.push(newCat);
+  }
+  return cat;
+}
+
 router.post("/bookmarks/categorize", async (req, res): Promise<void> => {
   const parsed = CategorizeBookmarksBody.safeParse(req.body);
   if (!parsed.success) {
@@ -123,7 +149,7 @@ router.post("/bookmarks/categorize", async (req, res): Promise<void> => {
     return;
   }
 
-  const { bookmarkIds } = parsed.data;
+  const { bookmarkIds, mode } = parsed.data;
 
   const booksToProcess = await db
     .select()
@@ -136,6 +162,45 @@ router.post("/bookmarks/categorize", async (req, res): Promise<void> => {
   }
 
   const existingCategories = await db.select().from(categoriesTable);
+  const results: { bookmarkId: number; categoryId: number; categoryName: string }[] = [];
+
+  if (mode === "mediaType") {
+    const mediaColors: Record<string, string> = {
+      "Vídeo": "#EF4444",
+      "GIF": "#F59E0B",
+      "Foto": "#10B981",
+      "Sem mídia": "#6B7280",
+    };
+
+    for (const bookmark of booksToProcess) {
+      const mediaType = detectMediaType(bookmark.mediaUrls ?? []);
+      const category = await ensureCategory(mediaType, mediaColors[mediaType], existingCategories);
+      await db
+        .update(bookmarksTable)
+        .set({ categoryId: category.id })
+        .where(eq(bookmarksTable.id, bookmark.id));
+      results.push({ bookmarkId: bookmark.id, categoryId: category.id, categoryName: category.name });
+    }
+
+    res.json({ updated: results.length, results });
+    return;
+  }
+
+  if (mode === "author") {
+    for (const bookmark of booksToProcess) {
+      const handle = (bookmark.authorHandle ?? "").replace(/^@/, "");
+      const currentTags: string[] = bookmark.tags ?? [];
+      if (!currentTags.includes(handle)) {
+        await db
+          .update(bookmarksTable)
+          .set({ tags: [...currentTags, handle] })
+          .where(eq(bookmarksTable.id, bookmark.id));
+      }
+      results.push({ bookmarkId: bookmark.id, categoryId: 0, categoryName: handle });
+    }
+    res.json({ updated: results.length, results });
+    return;
+  }
 
   const categoryNames = existingCategories.map((c) => c.name);
   const defaultCategories = [
@@ -188,23 +253,10 @@ Only respond with the JSON array, nothing else.`;
     assignments = [];
   }
 
-  const results: { bookmarkId: number; categoryId: number; categoryName: string }[] = [];
-
   for (const assignment of assignments) {
-    let category = existingCategories.find(
-      (c) => c.name.toLowerCase() === assignment.category.toLowerCase()
-    );
-
-    if (!category) {
-      const colors = ["#3B82F6", "#10B981", "#F59E0B", "#EF4444", "#8B5CF6", "#EC4899", "#14B8A6"];
-      const color = colors[Math.floor(Math.random() * colors.length)];
-      const [newCat] = await db
-        .insert(categoriesTable)
-        .values({ name: assignment.category, color })
-        .returning();
-      category = newCat;
-      existingCategories.push(newCat);
-    }
+    const colors = ["#3B82F6", "#10B981", "#F59E0B", "#EF4444", "#8B5CF6", "#EC4899", "#14B8A6"];
+    const color = colors[Math.floor(Math.random() * colors.length)];
+    const category = await ensureCategory(assignment.category, color, existingCategories);
 
     await db
       .update(bookmarksTable)

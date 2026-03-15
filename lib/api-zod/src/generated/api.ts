@@ -180,6 +180,7 @@ export const ExportBookmarksResponse = zod.object({
  */
 export const CategorizeBookmarksBody = zod.object({
   bookmarkIds: zod.array(zod.number()),
+  mode: zod.enum(["ai", "mediaType", "author"]).optional().default("ai"),
 });
 
 export const CategorizeBookmarksResponse = zod.object({

@@ -6,6 +6,15 @@
  * OpenAPI spec version: 0.1.0
  */
 
+export type CategorizeBodyMode = typeof CategorizeBodyMode[keyof typeof CategorizeBodyMode];
+
+export const CategorizeBodyMode = {
+  ai: 'ai',
+  mediaType: 'mediaType',
+  author: 'author',
+} as const;
+
 export interface CategorizeBody {
   bookmarkIds: number[];
+  mode?: CategorizeBodyMode;
 }

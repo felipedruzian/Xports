@@ -467,6 +467,10 @@ components:
           type: array
           items:
             type: integer
+        mode:
+          type: string
+          enum: [ai, mediaType, author]
+          default: ai
       required:
         - bookmarkIds
 

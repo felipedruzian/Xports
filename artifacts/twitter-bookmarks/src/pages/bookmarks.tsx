@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect, useRef } from "react";
 import { Layout } from "@/components/layout";
 import { useGetBookmarks, useGetCategories } from "@workspace/api-client-react";
 import { useBookmarkActions } from "@/hooks/use-bookmark-actions";
@@ -8,14 +8,17 @@ import { formatDate, formatNumber, cn } from "@/lib/utils";
 import { 
   Search, 
   Filter, 
-  Wand2, 
+  Wand2,
+  User,
+  Film,
   MessageCircle, 
   Repeat2, 
   Heart, 
   ExternalLink,
   Edit3,
   Trash2,
-  Image as ImageIcon
+  Image as ImageIcon,
+  ChevronDown
 } from "lucide-react";
 import {
   Dialog,
@@ -46,12 +49,25 @@ export default function Bookmarks() {
   
   const { data: categories } = useGetCategories();
   const { categorizeBookmarks } = useBookmarkActions();
+  const [showCatMenu, setShowCatMenu] = useState(false);
+  const catMenuRef = useRef<HTMLDivElement>(null);
 
-  const handleAutoCategorize = () => {
+  useEffect(() => {
+    const handler = (e: MouseEvent) => {
+      if (catMenuRef.current && !catMenuRef.current.contains(e.target as Node)) {
+        setShowCatMenu(false);
+      }
+    };
+    document.addEventListener("mousedown", handler);
+    return () => document.removeEventListener("mousedown", handler);
+  }, []);
+
+  const handleCategorize = (mode: "ai" | "mediaType" | "author") => {
     if (!data?.bookmarks) return;
-    const uncategorizedIds = data.bookmarks.filter(b => !b.categoryId).map(b => b.id);
-    if (uncategorizedIds.length === 0) return;
-    categorizeBookmarks.mutate({ data: { bookmarkIds: uncategorizedIds } });
+    const ids = data.bookmarks.map(b => b.id);
+    if (ids.length === 0) return;
+    setShowCatMenu(false);
+    categorizeBookmarks.mutate({ data: { bookmarkIds: ids, mode } });
   };
 
   return (
@@ -63,18 +79,68 @@ export default function Bookmarks() {
             <p className="text-muted-foreground mt-2">Manage and organize your saved content.</p>
           </div>
           
-          <button 
-            onClick={handleAutoCategorize}
-            disabled={categorizeBookmarks.isPending || !data?.bookmarks.some(b => !b.categoryId)}
-            className="flex items-center gap-2 px-5 py-2.5 bg-gradient-to-r from-purple-600 to-primary text-white rounded-xl font-medium shadow-lg shadow-primary/20 hover:shadow-primary/40 hover:-translate-y-0.5 disabled:opacity-50 disabled:cursor-not-allowed transition-all"
-          >
-            {categorizeBookmarks.isPending ? (
-              <span className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin"></span>
-            ) : (
-              <Wand2 className="w-5 h-5" />
+          <div className="relative" ref={catMenuRef}>
+            <button 
+              onClick={() => setShowCatMenu(v => !v)}
+              disabled={categorizeBookmarks.isPending}
+              className="flex items-center gap-2 px-5 py-2.5 bg-gradient-to-r from-purple-600 to-primary text-white rounded-xl font-medium shadow-lg shadow-primary/20 hover:shadow-primary/40 hover:-translate-y-0.5 disabled:opacity-50 disabled:cursor-not-allowed transition-all"
+            >
+              {categorizeBookmarks.isPending ? (
+                <span className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin"></span>
+              ) : (
+                <Wand2 className="w-5 h-5" />
+              )}
+              Auto Categorizar
+              <ChevronDown className={cn("w-4 h-4 transition-transform", showCatMenu && "rotate-180")} />
+            </button>
+
+            {showCatMenu && (
+              <motion.div
+                initial={{ opacity: 0, y: -8, scale: 0.95 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                className="absolute right-0 top-full mt-2 w-56 bg-card border border-border rounded-xl shadow-2xl z-50 overflow-hidden"
+              >
+                <div className="p-1.5 space-y-0.5">
+                  <button
+                    onClick={() => handleCategorize("ai")}
+                    className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg hover:bg-primary/10 text-left transition-colors group"
+                  >
+                    <div className="p-1.5 bg-purple-500/10 rounded-md group-hover:bg-purple-500/20 transition-colors">
+                      <Wand2 className="w-4 h-4 text-purple-400" />
+                    </div>
+                    <div>
+                      <p className="text-sm font-medium">Por IA</p>
+                      <p className="text-xs text-muted-foreground">Categoriza pelo conteúdo</p>
+                    </div>
+                  </button>
+                  <button
+                    onClick={() => handleCategorize("mediaType")}
+                    className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg hover:bg-primary/10 text-left transition-colors group"
+                  >
+                    <div className="p-1.5 bg-red-500/10 rounded-md group-hover:bg-red-500/20 transition-colors">
+                      <Film className="w-4 h-4 text-red-400" />
+                    </div>
+                    <div>
+                      <p className="text-sm font-medium">Por Mídia</p>
+                      <p className="text-xs text-muted-foreground">Vídeo · GIF · Foto · Sem mídia</p>
+                    </div>
+                  </button>
+                  <button
+                    onClick={() => handleCategorize("author")}
+                    className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg hover:bg-primary/10 text-left transition-colors group"
+                  >
+                    <div className="p-1.5 bg-blue-500/10 rounded-md group-hover:bg-blue-500/20 transition-colors">
+                      <User className="w-4 h-4 text-blue-400" />
+                    </div>
+                    <div>
+                      <p className="text-sm font-medium">Por Autor</p>
+                      <p className="text-xs text-muted-foreground">Tag com @handle do autor</p>
+                    </div>
+                  </button>
+                </div>
+              </motion.div>
             )}
-            Auto Categorize Page
-          </button>
+          </div>
         </div>
 
         {/* Filters */}
@@ -232,14 +298,25 @@ function BookmarkCard({ bookmark, categories }: { bookmark: BookmarkType, catego
         </p>
 
         {/* Media indicators */}
-        {bookmark.mediaUrls && bookmark.mediaUrls.length > 0 && (
-          <div className="flex gap-2 mb-4">
-            <div className="flex items-center gap-1.5 px-2 py-1 rounded bg-secondary/50 text-xs text-muted-foreground border border-white/5">
-              <ImageIcon className="w-3 h-3" />
-              {bookmark.mediaUrls.length} Media
+        {bookmark.mediaUrls && bookmark.mediaUrls.length > 0 && (() => {
+          const urls = bookmark.mediaUrls.join(" ");
+          const isVideo = /amplify_video|ext_tw_video/.test(urls);
+          const isGif = !isVideo && /tweet_video/.test(urls);
+          const isPhoto = !isVideo && !isGif && /pbs\.twimg\.com\/media\//.test(urls);
+          return (
+            <div className="flex gap-2 mb-4">
+              <div className={`flex items-center gap-1.5 px-2 py-1 rounded text-xs border border-white/5 ${
+                isVideo ? "bg-red-500/10 text-red-400" :
+                isGif ? "bg-yellow-500/10 text-yellow-400" :
+                isPhoto ? "bg-emerald-500/10 text-emerald-400" :
+                "bg-secondary/50 text-muted-foreground"
+              }`}>
+                {isVideo ? <Film className="w-3 h-3" /> : isGif ? <span className="font-bold text-[10px]">GIF</span> : <ImageIcon className="w-3 h-3" />}
+                {isVideo ? "Vídeo" : isGif ? "GIF" : "Foto"}
+              </div>
             </div>
-          </div>
-        )}
+          );
+        })()}
 
         {/* Stats & Meta */}
         <div className="mt-auto pt-4 border-t border-white/5 space-y-3">
