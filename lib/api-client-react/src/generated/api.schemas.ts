@@ -87,11 +87,18 @@ export const CategorizeBodyMode = {
   ai: 'ai',
   mediaType: 'mediaType',
   author: 'author',
+  quotes: 'quotes',
+  keyword: 'keyword',
+  timePeriod: 'timePeriod',
 } as const;
 
 export interface CategorizeBody {
   bookmarkIds: number[];
   mode?: CategorizeBodyMode;
+  keyword?: string;
+  dateFrom?: string;
+  dateTo?: string;
+  categoryName?: string;
 }
 
 export type CategorizeResultResultsItem = {

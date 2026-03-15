@@ -149,12 +149,36 @@ router.post("/bookmarks/categorize", async (req, res): Promise<void> => {
     return;
   }
 
-  const { bookmarkIds, mode } = parsed.data;
+  const { bookmarkIds, mode, keyword, dateFrom, dateTo, categoryName } = parsed.data;
 
-  const booksToProcess = await db
-    .select()
-    .from(bookmarksTable)
-    .where(inArray(bookmarksTable.id, bookmarkIds));
+  // For keyword/timePeriod/quotes modes, fetch from full DB with optional filter
+  let booksToProcess: (typeof bookmarksTable.$inferSelect)[];
+
+  if (mode === "keyword" && keyword) {
+    booksToProcess = await db
+      .select()
+      .from(bookmarksTable)
+      .where(ilike(bookmarksTable.text, `%${keyword}%`));
+  } else if (mode === "timePeriod" && dateFrom) {
+    const fromDate = new Date(dateFrom);
+    const toDate = dateTo ? new Date(dateTo) : new Date();
+    booksToProcess = await db
+      .select()
+      .from(bookmarksTable)
+      .where(
+        and(
+          sql`${bookmarksTable.bookmarkedAt} >= ${fromDate.toISOString()}`,
+          sql`${bookmarksTable.bookmarkedAt} <= ${toDate.toISOString()}`
+        )
+      );
+  } else if (mode === "quotes") {
+    booksToProcess = await db.select().from(bookmarksTable);
+  } else {
+    booksToProcess = await db
+      .select()
+      .from(bookmarksTable)
+      .where(bookmarkIds.length > 0 ? inArray(bookmarksTable.id, bookmarkIds) : undefined);
+  }
 
   if (booksToProcess.length === 0) {
     res.json({ updated: 0, results: [] });
@@ -197,6 +221,57 @@ router.post("/bookmarks/categorize", async (req, res): Promise<void> => {
           .where(eq(bookmarksTable.id, bookmark.id));
       }
       results.push({ bookmarkId: bookmark.id, categoryId: 0, categoryName: handle });
+    }
+    res.json({ updated: results.length, results });
+    return;
+  }
+
+  if (mode === "quotes") {
+    const quoteCat = await ensureCategory("Quote Tweets", "#8B5CF6", existingCategories);
+    const quotePattern = /https?:\/\/(x\.com|twitter\.com)\/\w+\/status\/\d+/i;
+    for (const bookmark of booksToProcess) {
+      const isQuote =
+        (bookmark.tags ?? []).includes("quote") ||
+        quotePattern.test(bookmark.text ?? "");
+      if (isQuote) {
+        await db
+          .update(bookmarksTable)
+          .set({ categoryId: quoteCat.id })
+          .where(eq(bookmarksTable.id, bookmark.id));
+        results.push({ bookmarkId: bookmark.id, categoryId: quoteCat.id, categoryName: quoteCat.name });
+      }
+    }
+    res.json({ updated: results.length, results });
+    return;
+  }
+
+  if (mode === "keyword" && keyword) {
+    const catName = categoryName || `Keyword: ${keyword}`;
+    const colors = ["#3B82F6", "#10B981", "#F59E0B", "#EF4444", "#8B5CF6", "#EC4899", "#14B8A6"];
+    const color = colors[Math.floor(Math.random() * colors.length)];
+    const cat = await ensureCategory(catName, color, existingCategories);
+    for (const bookmark of booksToProcess) {
+      await db
+        .update(bookmarksTable)
+        .set({ categoryId: cat.id })
+        .where(eq(bookmarksTable.id, bookmark.id));
+      results.push({ bookmarkId: bookmark.id, categoryId: cat.id, categoryName: cat.name });
+    }
+    res.json({ updated: results.length, results });
+    return;
+  }
+
+  if (mode === "timePeriod" && dateFrom) {
+    const from = new Date(dateFrom);
+    const to = dateTo ? new Date(dateTo) : new Date();
+    const label = categoryName || `${from.toLocaleDateString("pt-BR", { month: "short", year: "numeric" })} – ${to.toLocaleDateString("pt-BR", { month: "short", year: "numeric" })}`;
+    const cat = await ensureCategory(label, "#14B8A6", existingCategories);
+    for (const bookmark of booksToProcess) {
+      await db
+        .update(bookmarksTable)
+        .set({ categoryId: cat.id })
+        .where(eq(bookmarksTable.id, bookmark.id));
+      results.push({ bookmarkId: bookmark.id, categoryId: cat.id, categoryName: cat.name });
     }
     res.json({ updated: results.length, results });
     return;
@@ -402,6 +477,54 @@ router.get("/bookmarks/:id", async (req, res): Promise<void> => {
   }
 
   res.json(bookmarkToResponse(row.bookmark, row.categoryName));
+});
+
+router.get("/bookmarks/:id/media", async (req, res): Promise<void> => {
+  const id = parseInt(req.params.id);
+  if (isNaN(id)) { res.status(400).json({ error: "Invalid id" }); return; }
+
+  const index = parseInt((req.query.index as string) ?? "0") || 0;
+
+  const [row] = await db.select().from(bookmarksTable).where(eq(bookmarksTable.id, id));
+  if (!row) { res.status(404).json({ error: "Bookmark not found" }); return; }
+
+  const urls: string[] = row.mediaUrls ?? [];
+  if (urls.length === 0) { res.status(404).json({ error: "No media" }); return; }
+
+  let mediaUrl = urls[Math.min(index, urls.length - 1)];
+
+  // Upgrade images to original quality
+  if (/pbs\.twimg\.com\/media\//.test(mediaUrl)) {
+    mediaUrl = mediaUrl.replace(/[?&]name=\w+/, "").replace(/\?$/, "") + "?name=orig";
+  }
+  // For tweet_video GIFs, prefer the .mp4 URL if available
+  if (/tweet_video_thumb/.test(mediaUrl)) {
+    const mp4 = urls.find(u => u.includes("tweet_video") && u.endsWith(".mp4"));
+    if (mp4) mediaUrl = mp4;
+  }
+
+  try {
+    const upstream = await fetch(mediaUrl, { headers: { "User-Agent": "Mozilla/5.0" } });
+    if (!upstream.ok) { res.status(502).json({ error: "Failed to fetch media" }); return; }
+
+    const contentType = upstream.headers.get("content-type") ?? "application/octet-stream";
+    const ext = contentType.includes("video") || mediaUrl.endsWith(".mp4") ? "mp4"
+              : contentType.includes("gif") ? "gif"
+              : contentType.includes("png") ? "png"
+              : "jpg";
+    const filename = `xport-media-${row.tweetId}-${index}.${ext}`;
+
+    res.setHeader("Content-Type", contentType);
+    res.setHeader("Content-Disposition", `attachment; filename="${filename}"`);
+    if (upstream.headers.get("content-length")) {
+      res.setHeader("Content-Length", upstream.headers.get("content-length")!);
+    }
+
+    const buffer = await upstream.arrayBuffer();
+    res.send(Buffer.from(buffer));
+  } catch {
+    res.status(502).json({ error: "Failed to proxy media" });
+  }
 });
 
 router.patch("/bookmarks/:id", async (req, res): Promise<void> => {

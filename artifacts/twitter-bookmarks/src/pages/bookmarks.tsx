@@ -50,24 +50,35 @@ export default function Bookmarks() {
   const { data: categories } = useGetCategories();
   const { categorizeBookmarks } = useBookmarkActions();
   const [showCatMenu, setShowCatMenu] = useState(false);
+  const [pendingMode, setPendingMode] = useState<string | null>(null);
+  const [keyword, setKeyword] = useState("");
+  const [dateFrom, setDateFrom] = useState("");
+  const [dateTo, setDateTo] = useState("");
   const catMenuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const handler = (e: MouseEvent) => {
       if (catMenuRef.current && !catMenuRef.current.contains(e.target as Node)) {
         setShowCatMenu(false);
+        setPendingMode(null);
       }
     };
     document.addEventListener("mousedown", handler);
     return () => document.removeEventListener("mousedown", handler);
   }, []);
 
-  const handleCategorize = (mode: "ai" | "mediaType" | "author") => {
-    if (!data?.bookmarks) return;
-    const ids = data.bookmarks.map(b => b.id);
-    if (ids.length === 0) return;
+  const runCategorize = (mode: string, extra?: Record<string, string>) => {
     setShowCatMenu(false);
-    categorizeBookmarks.mutate({ data: { bookmarkIds: ids, mode } });
+    setPendingMode(null);
+    categorizeBookmarks.mutate({ data: { bookmarkIds: [], mode: mode as any, ...extra } });
+  };
+
+  const handleModeClick = (mode: string) => {
+    if (mode === "keyword" || mode === "timePeriod") {
+      setPendingMode(mode);
+    } else {
+      runCategorize(mode);
+    }
   };
 
   return (
@@ -75,13 +86,13 @@ export default function Bookmarks() {
       <div className="flex flex-col gap-8">
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
           <div>
-            <h1 className="text-4xl font-display font-bold text-foreground">Bookmarks</h1>
-            <p className="text-muted-foreground mt-2">Manage and organize your saved content.</p>
+            <h1 className="text-4xl font-display font-bold text-foreground">Tweets</h1>
+            <p className="text-muted-foreground mt-2">Organize e explore sua coleção.</p>
           </div>
           
           <div className="relative" ref={catMenuRef}>
             <button 
-              onClick={() => setShowCatMenu(v => !v)}
+              onClick={() => { setShowCatMenu(v => !v); setPendingMode(null); }}
               disabled={categorizeBookmarks.isPending}
               className="flex items-center gap-2 px-5 py-2.5 bg-gradient-to-r from-purple-600 to-primary text-white rounded-xl font-medium shadow-lg shadow-primary/20 hover:shadow-primary/40 hover:-translate-y-0.5 disabled:opacity-50 disabled:cursor-not-allowed transition-all"
             >
@@ -98,46 +109,79 @@ export default function Bookmarks() {
               <motion.div
                 initial={{ opacity: 0, y: -8, scale: 0.95 }}
                 animate={{ opacity: 1, y: 0, scale: 1 }}
-                className="absolute right-0 top-full mt-2 w-56 bg-card border border-border rounded-xl shadow-2xl z-50 overflow-hidden"
+                className="absolute right-0 top-full mt-2 w-64 bg-card border border-border rounded-xl shadow-2xl z-50 overflow-hidden"
               >
-                <div className="p-1.5 space-y-0.5">
-                  <button
-                    onClick={() => handleCategorize("ai")}
-                    className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg hover:bg-primary/10 text-left transition-colors group"
-                  >
-                    <div className="p-1.5 bg-purple-500/10 rounded-md group-hover:bg-purple-500/20 transition-colors">
-                      <Wand2 className="w-4 h-4 text-purple-400" />
+                {!pendingMode ? (
+                  <div className="p-1.5 space-y-0.5">
+                    {([
+                      { mode: "ai", icon: Wand2, iconCls: "text-purple-400", bgCls: "bg-purple-500/10", label: "Por IA", desc: "Categoriza pelo conteúdo" },
+                      { mode: "mediaType", icon: Film, iconCls: "text-red-400", bgCls: "bg-red-500/10", label: "Por Mídia", desc: "Vídeo · GIF · Foto · Sem mídia" },
+                      { mode: "quotes", icon: MessageCircle, iconCls: "text-violet-400", bgCls: "bg-violet-500/10", label: "Quote Tweets", desc: "Tweets que citam outro tweet" },
+                      { mode: "author", icon: User, iconCls: "text-blue-400", bgCls: "bg-blue-500/10", label: "Por Autor", desc: "Adiciona @handle como tag" },
+                      { mode: "keyword", icon: Search, iconCls: "text-emerald-400", bgCls: "bg-emerald-500/10", label: "Por Palavra-chave", desc: "Filtra por palavra no texto" },
+                      { mode: "timePeriod", icon: Filter, iconCls: "text-teal-400", bgCls: "bg-teal-500/10", label: "Por Período", desc: "Filtra por intervalo de datas" },
+                    ] as const).map(({ mode, icon: Icon, iconCls, bgCls, label, desc }) => (
+                      <button
+                        key={mode}
+                        onClick={() => handleModeClick(mode)}
+                        className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg hover:bg-primary/10 text-left transition-colors"
+                      >
+                        <div className={`p-1.5 ${bgCls} rounded-md`}>
+                          <Icon className={`w-4 h-4 ${iconCls}`} />
+                        </div>
+                        <div>
+                          <p className="text-sm font-medium">{label}</p>
+                          <p className="text-xs text-muted-foreground">{desc}</p>
+                        </div>
+                      </button>
+                    ))}
+                  </div>
+                ) : pendingMode === "keyword" ? (
+                  <div className="p-4 space-y-3">
+                    <p className="text-sm font-medium">Por Palavra-chave</p>
+                    <input
+                      autoFocus
+                      type="text"
+                      placeholder="ex: inteligência artificial"
+                      value={keyword}
+                      onChange={e => setKeyword(e.target.value)}
+                      onKeyDown={e => e.key === "Enter" && keyword && runCategorize("keyword", { keyword, categoryName: `Keyword: ${keyword}` })}
+                      className="w-full px-3 py-2 bg-secondary border border-border rounded-lg text-sm focus:ring-2 focus:ring-primary outline-none"
+                    />
+                    <div className="flex gap-2">
+                      <button onClick={() => setPendingMode(null)} className="flex-1 py-1.5 text-xs rounded-lg bg-secondary text-muted-foreground hover:text-foreground">Voltar</button>
+                      <button
+                        onClick={() => keyword && runCategorize("keyword", { keyword, categoryName: `Keyword: ${keyword}` })}
+                        disabled={!keyword}
+                        className="flex-1 py-1.5 text-xs rounded-lg bg-primary text-white disabled:opacity-40"
+                      >Aplicar</button>
                     </div>
-                    <div>
-                      <p className="text-sm font-medium">Por IA</p>
-                      <p className="text-xs text-muted-foreground">Categoriza pelo conteúdo</p>
+                  </div>
+                ) : (
+                  <div className="p-4 space-y-3">
+                    <p className="text-sm font-medium">Por Período</p>
+                    <div className="space-y-2">
+                      <div>
+                        <label className="text-xs text-muted-foreground">De</label>
+                        <input type="date" value={dateFrom} onChange={e => setDateFrom(e.target.value)}
+                          className="w-full px-3 py-1.5 bg-secondary border border-border rounded-lg text-sm focus:ring-2 focus:ring-primary outline-none mt-1" />
+                      </div>
+                      <div>
+                        <label className="text-xs text-muted-foreground">Até</label>
+                        <input type="date" value={dateTo} onChange={e => setDateTo(e.target.value)}
+                          className="w-full px-3 py-1.5 bg-secondary border border-border rounded-lg text-sm focus:ring-2 focus:ring-primary outline-none mt-1" />
+                      </div>
                     </div>
-                  </button>
-                  <button
-                    onClick={() => handleCategorize("mediaType")}
-                    className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg hover:bg-primary/10 text-left transition-colors group"
-                  >
-                    <div className="p-1.5 bg-red-500/10 rounded-md group-hover:bg-red-500/20 transition-colors">
-                      <Film className="w-4 h-4 text-red-400" />
+                    <div className="flex gap-2">
+                      <button onClick={() => setPendingMode(null)} className="flex-1 py-1.5 text-xs rounded-lg bg-secondary text-muted-foreground hover:text-foreground">Voltar</button>
+                      <button
+                        onClick={() => dateFrom && runCategorize("timePeriod", { dateFrom, dateTo })}
+                        disabled={!dateFrom}
+                        className="flex-1 py-1.5 text-xs rounded-lg bg-primary text-white disabled:opacity-40"
+                      >Aplicar</button>
                     </div>
-                    <div>
-                      <p className="text-sm font-medium">Por Mídia</p>
-                      <p className="text-xs text-muted-foreground">Vídeo · GIF · Foto · Sem mídia</p>
-                    </div>
-                  </button>
-                  <button
-                    onClick={() => handleCategorize("author")}
-                    className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg hover:bg-primary/10 text-left transition-colors group"
-                  >
-                    <div className="p-1.5 bg-blue-500/10 rounded-md group-hover:bg-blue-500/20 transition-colors">
-                      <User className="w-4 h-4 text-blue-400" />
-                    </div>
-                    <div>
-                      <p className="text-sm font-medium">Por Autor</p>
-                      <p className="text-xs text-muted-foreground">Tag com @handle do autor</p>
-                    </div>
-                  </button>
-                </div>
+                  </div>
+                )}
               </motion.div>
             )}
           </div>
@@ -237,6 +281,7 @@ export default function Bookmarks() {
 
 function BookmarkCard({ bookmark, categories }: { bookmark: BookmarkType, categories: any[] }) {
   const [isEditing, setIsEditing] = useState(false);
+  const [showDownloadMenu, setShowDownloadMenu] = useState(false);
   const { updateBookmark, deleteBookmark } = useBookmarkActions();
   const [formData, setFormData] = useState({
     categoryId: bookmark.categoryId || "",
@@ -283,10 +328,45 @@ function BookmarkCard({ bookmark, categories }: { bookmark: BookmarkType, catego
           </div>
           
           <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-            <button onClick={() => setIsEditing(true)} className="p-1.5 text-muted-foreground hover:text-primary bg-secondary/50 rounded-md">
+            <button onClick={() => setIsEditing(true)} className="p-1.5 text-muted-foreground hover:text-primary bg-secondary/50 rounded-md" title="Editar">
               <Edit3 className="w-4 h-4" />
             </button>
-            <a href={bookmark.tweetUrl} target="_blank" rel="noreferrer" className="p-1.5 text-muted-foreground hover:text-blue-400 bg-secondary/50 rounded-md">
+            {bookmark.mediaUrls && bookmark.mediaUrls.length > 0 && (
+              <div className="relative group/dl">
+                <button
+                  className="p-1.5 text-muted-foreground hover:text-emerald-400 bg-secondary/50 rounded-md"
+                  title="Baixar mídia"
+                  onClick={() => {
+                    if (bookmark.mediaUrls.length === 1) {
+                      window.open(`/api/bookmarks/${bookmark.id}/media?index=0`, "_blank");
+                    } else {
+                      setShowDownloadMenu(v => !v);
+                    }
+                  }}
+                >
+                  <ImageIcon className="w-4 h-4" />
+                </button>
+                {showDownloadMenu && bookmark.mediaUrls.length > 1 && (
+                  <div className="absolute right-0 top-full mt-1 bg-card border border-border rounded-xl shadow-2xl z-50 min-w-[140px] overflow-hidden">
+                    {bookmark.mediaUrls.map((_, i) => (
+                      <a
+                        key={i}
+                        href={`/api/bookmarks/${bookmark.id}/media?index=${i}`}
+                        download
+                        target="_blank"
+                        rel="noreferrer"
+                        className="flex items-center gap-2 px-3 py-2 text-xs hover:bg-primary/10 transition-colors"
+                        onClick={() => setShowDownloadMenu(false)}
+                      >
+                        <ImageIcon className="w-3 h-3 text-muted-foreground" />
+                        Mídia {i + 1}
+                      </a>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+            <a href={bookmark.tweetUrl} target="_blank" rel="noreferrer" className="p-1.5 text-muted-foreground hover:text-blue-400 bg-secondary/50 rounded-md" title="Abrir no X">
               <ExternalLink className="w-4 h-4" />
             </a>
           </div>

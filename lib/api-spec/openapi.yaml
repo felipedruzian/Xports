@@ -469,8 +469,20 @@ components:
             type: integer
         mode:
           type: string
-          enum: [ai, mediaType, author]
+          enum: [ai, mediaType, author, quotes, keyword, timePeriod]
           default: ai
+        keyword:
+          type: string
+          description: Required when mode is 'keyword'
+        dateFrom:
+          type: string
+          description: ISO date string, required when mode is 'timePeriod'
+        dateTo:
+          type: string
+          description: ISO date string, required when mode is 'timePeriod'
+        categoryName:
+          type: string
+          description: Category name to assign (used by keyword and timePeriod modes)
       required:
         - bookmarkIds
 

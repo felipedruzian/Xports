@@ -36,9 +36,9 @@ export function Layout({ children }: LayoutProps) {
               <svg viewBox="0 0 24 24" className="w-6 h-6 fill-primary" aria-hidden="true">
                 <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.008 5.96H5.078z"></path>
               </svg>
-              Saves
+              Xport
             </h1>
-            <p className="text-xs text-muted-foreground mt-1 ml-8">Bookmark Manager</p>
+            <p className="text-xs text-muted-foreground mt-1 ml-8">Tweet Manager</p>
           </div>
           
           <nav className="px-4 mt-6 space-y-1">
@@ -88,7 +88,7 @@ export function Layout({ children }: LayoutProps) {
       <main className="flex-1 relative overflow-y-auto overflow-x-hidden pb-12">
         {/* Mobile Header */}
         <div className="md:hidden p-4 flex items-center justify-between border-b border-border bg-background/80 backdrop-blur sticky top-0 z-50">
-           <h1 className="text-xl font-bold font-display text-gradient-primary">X Saves</h1>
+           <h1 className="text-xl font-bold font-display text-gradient-primary">Xport</h1>
            {/* Simple mobile nav dots just for core flows */}
            <div className="flex gap-4">
               <Link href="/" className="text-muted-foreground"><LayoutDashboard className="w-5 h-5" /></Link>
