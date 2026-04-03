@@ -1,6 +1,12 @@
-import { useState, useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Layout } from "@/components/layout";
-import { useGetBookmarks, useGetCategories } from "@workspace/api-client-react";
+import { ProfileEmptyState } from "@/components/profile-empty-state";
+import {
+  useGetAiOptions,
+  useGetBookmarks,
+  useGetCategories,
+} from "@workspace/api-client-react";
+import { useActiveProfile } from "@/hooks/use-active-profile";
 import { useBookmarkActions } from "@/hooks/use-bookmark-actions";
 import { Bookmark as BookmarkType } from "@workspace/api-client-react";
 import { motion, AnimatePresence } from "framer-motion";
@@ -29,25 +35,36 @@ import {
 } from "@/components/ui/dialog";
 
 export default function Bookmarks() {
+  const { activeProfile, activeProfileId } = useActiveProfile();
   const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [selectedCategory, setSelectedCategory] = useState<string>("");
   const [page, setPage] = useState(1);
-  
-  // Debounce search
-  useState(() => {
+  const [aiProvider, setAiProvider] = useState("");
+  const [aiModel, setAiModel] = useState("");
+
+  useEffect(() => {
     const handler = setTimeout(() => setDebouncedSearch(search), 500);
     return () => clearTimeout(handler);
-  }, /*[search]*/); // React 19 rules
+  }, [search]);
 
-  const { data, isLoading } = useGetBookmarks({ 
+  const { data, isLoading } = useGetBookmarks(activeProfileId, { 
     search: debouncedSearch, 
     category: selectedCategory || undefined,
     page, 
     limit: 20 
+  }, {
+    query: {
+      enabled: Boolean(activeProfileId),
+    },
   });
   
-  const { data: categories } = useGetCategories();
+  const { data: categories } = useGetCategories(activeProfileId, {
+    query: {
+      enabled: Boolean(activeProfileId),
+    },
+  });
+  const { data: aiOptions } = useGetAiOptions();
   const { categorizeBookmarks } = useBookmarkActions();
   const [showCatMenu, setShowCatMenu] = useState(false);
   const [pendingMode, setPendingMode] = useState<string | null>(null);
@@ -55,6 +72,19 @@ export default function Bookmarks() {
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
   const catMenuRef = useRef<HTMLDivElement>(null);
+  const aiEnabled = (aiOptions?.providers.length ?? 0) > 0;
+
+  useEffect(() => {
+    if (!aiOptions?.providers.length) return;
+
+    const activeProvider =
+      aiOptions.providers.find((provider) => provider.id === aiProvider) ??
+      aiOptions.providers[0];
+
+    if (!activeProvider) return;
+    if (!aiProvider) setAiProvider(activeProvider.id);
+    if (!aiModel) setAiModel(activeProvider.defaultModel);
+  }, [aiModel, aiOptions, aiProvider]);
 
   useEffect(() => {
     const handler = (e: MouseEvent) => {
@@ -67,13 +97,23 @@ export default function Bookmarks() {
     return () => document.removeEventListener("mousedown", handler);
   }, []);
 
-  const runCategorize = (mode: string, extra?: Record<string, string>) => {
+  const runCategorize = (
+    mode: string,
+    extra?: Record<string, string | undefined>,
+  ) => {
     setShowCatMenu(false);
     setPendingMode(null);
     categorizeBookmarks.mutate({ data: { bookmarkIds: [], mode: mode as any, ...extra } });
   };
 
   const handleModeClick = (mode: string) => {
+    if (mode === "ai") {
+      if (aiEnabled) {
+        setPendingMode(mode);
+      }
+      return;
+    }
+
     if (mode === "keyword" || mode === "timePeriod") {
       setPendingMode(mode);
     } else {
@@ -81,13 +121,26 @@ export default function Bookmarks() {
     }
   };
 
+  if (!activeProfile) {
+    return (
+      <Layout>
+        <ProfileEmptyState
+          title="Nenhum perfil ativo para explorar"
+          description="Importe um JSON com os bookmarks do seu perfil para começar a filtrar, categorizar e baixar mídias."
+        />
+      </Layout>
+    );
+  }
+
   return (
     <Layout>
       <div className="flex flex-col gap-8">
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
           <div>
             <h1 className="text-4xl font-display font-bold text-foreground">Tweets</h1>
-            <p className="text-muted-foreground mt-2">Organize e explore sua coleção.</p>
+            <p className="text-muted-foreground mt-2">
+              Organize e explore a coleção de @{activeProfile.handle}.
+            </p>
           </div>
           
           <div className="relative" ref={catMenuRef}>
@@ -114,7 +167,7 @@ export default function Bookmarks() {
                 {!pendingMode ? (
                   <div className="p-1.5 space-y-0.5">
                     {([
-                      { mode: "ai", icon: Wand2, iconCls: "text-purple-400", bgCls: "bg-purple-500/10", label: "Por IA", desc: "Categoriza pelo conteúdo" },
+                      { mode: "ai", icon: Wand2, iconCls: "text-purple-400", bgCls: "bg-purple-500/10", label: "Por IA", desc: aiEnabled ? "Categoriza pelo conteúdo" : "Configure OpenAI ou Ollama no servidor" },
                       { mode: "mediaType", icon: Film, iconCls: "text-red-400", bgCls: "bg-red-500/10", label: "Por Mídia", desc: "Vídeo · GIF · Foto · Sem mídia" },
                       { mode: "quotes", icon: MessageCircle, iconCls: "text-violet-400", bgCls: "bg-violet-500/10", label: "Quote Tweets", desc: "Tweets que citam outro tweet" },
                       { mode: "author", icon: User, iconCls: "text-blue-400", bgCls: "bg-blue-500/10", label: "Por Autor", desc: "Adiciona @handle como tag" },
@@ -124,7 +177,8 @@ export default function Bookmarks() {
                       <button
                         key={mode}
                         onClick={() => handleModeClick(mode)}
-                        className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg hover:bg-primary/10 text-left transition-colors"
+                        disabled={mode === "ai" && !aiEnabled}
+                        className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg hover:bg-primary/10 text-left transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                       >
                         <div className={`p-1.5 ${bgCls} rounded-md`}>
                           <Icon className={`w-4 h-4 ${iconCls}`} />
@@ -135,6 +189,58 @@ export default function Bookmarks() {
                         </div>
                       </button>
                     ))}
+                  </div>
+                ) : pendingMode === "ai" ? (
+                  <div className="p-4 space-y-3">
+                    <p className="text-sm font-medium">Categorização por IA</p>
+                    <div className="space-y-2">
+                      <div>
+                        <label className="text-xs text-muted-foreground">Provedor</label>
+                        <select
+                          value={aiProvider}
+                          onChange={(event) => {
+                            const nextProvider = aiOptions?.providers.find(
+                              (provider) => provider.id === event.target.value,
+                            );
+                            setAiProvider(event.target.value);
+                            if (nextProvider) {
+                              setAiModel(nextProvider.defaultModel);
+                            }
+                          }}
+                          className="w-full px-3 py-2 bg-secondary border border-border rounded-lg text-sm focus:ring-2 focus:ring-primary outline-none mt-1"
+                        >
+                          {aiOptions?.providers.map((provider) => (
+                            <option key={provider.id} value={provider.id}>
+                              {provider.label}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                      <div>
+                        <label className="text-xs text-muted-foreground">Modelo</label>
+                        <input
+                          type="text"
+                          value={aiModel}
+                          onChange={(event) => setAiModel(event.target.value)}
+                          className="w-full px-3 py-2 bg-secondary border border-border rounded-lg text-sm focus:ring-2 focus:ring-primary outline-none mt-1"
+                          placeholder="Ex: gpt-4o-mini ou llama3.2:3b"
+                        />
+                      </div>
+                    </div>
+                    <div className="flex gap-2">
+                      <button onClick={() => setPendingMode(null)} className="flex-1 py-1.5 text-xs rounded-lg bg-secondary text-muted-foreground hover:text-foreground">Voltar</button>
+                      <button
+                        onClick={() =>
+                          aiProvider &&
+                          runCategorize("ai", {
+                            provider: aiProvider,
+                            model: aiModel || undefined,
+                          })
+                        }
+                        disabled={!aiProvider}
+                        className="flex-1 py-1.5 text-xs rounded-lg bg-primary text-white disabled:opacity-40"
+                      >Aplicar</button>
+                    </div>
                   </div>
                 ) : pendingMode === "keyword" ? (
                   <div className="p-4 space-y-3">
@@ -193,11 +299,10 @@ export default function Bookmarks() {
             <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground w-5 h-5" />
             <input 
               type="text"
-              placeholder="Search text, author, tags..."
+              placeholder="Buscar por texto, autor ou tags..."
               value={search}
               onChange={(e) => {
                 setSearch(e.target.value);
-                setDebouncedSearch(e.target.value); // simple debounce
                 setPage(1);
               }}
               className="w-full pl-12 pr-4 py-3 bg-card border border-border rounded-xl focus:outline-none focus:ring-2 focus:ring-primary/50 transition-all text-foreground"
@@ -214,8 +319,8 @@ export default function Bookmarks() {
               }}
               className="w-full pl-12 pr-10 py-3 bg-card border border-border rounded-xl focus:outline-none focus:ring-2 focus:ring-primary/50 transition-all text-foreground appearance-none"
             >
-              <option value="">All Categories</option>
-              <option value="uncategorized">Uncategorized</option>
+              <option value="">Todas as categorias</option>
+              <option value="uncategorized">Sem categoria</option>
               {categories?.map(c => (
                 <option key={c.id} value={c.name}>{c.name}</option>
               ))}
@@ -234,11 +339,11 @@ export default function Bookmarks() {
           <div className="py-24 text-center glass-panel rounded-3xl">
             <img 
               src={`${import.meta.env.BASE_URL}images/empty-bookmarks.png`}
-              alt="No bookmarks" 
+              alt="Nenhum bookmark" 
               className="w-48 h-48 object-cover mx-auto rounded-full mb-6 opacity-80"
             />
-            <h3 className="text-xl font-bold font-display">No bookmarks found</h3>
-            <p className="text-muted-foreground mt-2 mb-6">Try adjusting your filters or import new data.</p>
+            <h3 className="text-xl font-bold font-display">Nenhum bookmark encontrado</h3>
+            <p className="text-muted-foreground mt-2 mb-6">Ajuste os filtros ou importe novos dados.</p>
           </div>
         ) : (
           <>

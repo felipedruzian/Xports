@@ -1,23 +1,38 @@
 import { Router, type IRouter } from "express";
-import { eq, isNull, isNotNull, sql } from "drizzle-orm";
+import { and, eq, isNull, isNotNull, sql } from "drizzle-orm";
 import { db, bookmarksTable, categoriesTable } from "@workspace/db";
+import { getRequiredProfile } from "../profiles";
 
 const router: IRouter = Router();
 
-router.get("/stats", async (_req, res): Promise<void> => {
+router.get("/stats", async (req, res): Promise<void> => {
+  const profile = await getRequiredProfile(req, res);
+  if (!profile) return;
+
   const [totalResult] = await db
     .select({ count: sql<number>`cast(count(*) as integer)` })
-    .from(bookmarksTable);
+    .from(bookmarksTable)
+    .where(eq(bookmarksTable.profileId, profile.id));
 
   const [categorizedResult] = await db
     .select({ count: sql<number>`cast(count(*) as integer)` })
     .from(bookmarksTable)
-    .where(isNotNull(bookmarksTable.categoryId));
+    .where(
+      and(
+        eq(bookmarksTable.profileId, profile.id),
+        isNotNull(bookmarksTable.categoryId),
+      ),
+    );
 
   const [uncategorizedResult] = await db
     .select({ count: sql<number>`cast(count(*) as integer)` })
     .from(bookmarksTable)
-    .where(isNull(bookmarksTable.categoryId));
+    .where(
+      and(
+        eq(bookmarksTable.profileId, profile.id),
+        isNull(bookmarksTable.categoryId),
+      ),
+    );
 
   const byCategory = await db
     .select({
@@ -26,7 +41,14 @@ router.get("/stats", async (_req, res): Promise<void> => {
       count: sql<number>`cast(count(${bookmarksTable.id}) as integer)`,
     })
     .from(categoriesTable)
-    .leftJoin(bookmarksTable, eq(bookmarksTable.categoryId, categoriesTable.id))
+    .leftJoin(
+      bookmarksTable,
+      and(
+        eq(bookmarksTable.categoryId, categoriesTable.id),
+        eq(bookmarksTable.profileId, profile.id),
+      ),
+    )
+    .where(eq(categoriesTable.profileId, profile.id))
     .groupBy(categoriesTable.id)
     .orderBy(sql`count(${bookmarksTable.id}) desc`);
 
@@ -34,7 +56,11 @@ router.get("/stats", async (_req, res): Promise<void> => {
     total: totalResult?.count ?? 0,
     categorized: categorizedResult?.count ?? 0,
     uncategorized: uncategorizedResult?.count ?? 0,
-    byCategory,
+    byCategory: byCategory.map((item) => ({
+      categoryId: item.categoryId,
+      categoryName: item.categoryName,
+      count: item.count,
+    })),
   });
 });
 

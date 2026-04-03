@@ -1,5 +1,3 @@
-# See https://docs.github.com/en/get-started/getting-started-with-git/ignoring-files for more about ignoring files.
-
 # compiled output
 dist
 tmp
@@ -47,3 +45,14 @@ Thumbs.db
 # Replit
 .cache/
 .local/
+.replit-artifact/
+
+# Local app config
+.env
+.env.local
+.env.*
+!.env.example
+!.env.sample
+
+# Local captured content
+attached_assets/

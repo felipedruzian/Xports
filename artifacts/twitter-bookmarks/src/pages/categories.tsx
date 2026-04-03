@@ -1,7 +1,9 @@
 import { useState } from "react";
 import { Layout } from "@/components/layout";
 import { useGetCategories } from "@workspace/api-client-react";
+import { ProfileEmptyState } from "@/components/profile-empty-state";
 import { useBookmarkActions } from "@/hooks/use-bookmark-actions";
+import { useActiveProfile } from "@/hooks/use-active-profile";
 import { Category } from "@workspace/api-client-react";
 import { motion } from "framer-motion";
 import { Plus, Edit2, Trash2, Folder } from "lucide-react";
@@ -14,7 +16,12 @@ import {
 } from "@/components/ui/dialog";
 
 export default function Categories() {
-  const { data: categories, isLoading } = useGetCategories();
+  const { activeProfile, activeProfileId } = useActiveProfile();
+  const { data: categories, isLoading } = useGetCategories(activeProfileId, {
+    query: {
+      enabled: Boolean(activeProfileId),
+    },
+  });
   const { createCategory, updateCategory, deleteCategory } = useBookmarkActions();
   
   const [isDialogOpen, setIsDialogOpen] = useState(false);
@@ -61,12 +68,25 @@ export default function Categories() {
     }
   };
 
+  if (!activeProfile) {
+    return (
+      <Layout>
+        <ProfileEmptyState
+          title="Nenhum perfil ativo para categorias"
+          description="Conecte ou importe um perfil primeiro. As categorias agora são separadas por conta."
+        />
+      </Layout>
+    );
+  }
+
   return (
     <Layout>
       <div className="flex justify-between items-end mb-8">
         <div>
           <h1 className="text-4xl font-display font-bold text-foreground">Categories</h1>
-          <p className="text-muted-foreground mt-2">Organize your saved content into custom topics.</p>
+          <p className="text-muted-foreground mt-2">
+            Tópicos personalizados para @{activeProfile.handle}.
+          </p>
         </div>
         <button 
           onClick={openCreate}

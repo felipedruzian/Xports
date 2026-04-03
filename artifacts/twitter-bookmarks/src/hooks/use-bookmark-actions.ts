@@ -8,22 +8,26 @@ import {
   useCategorizeBookmarks,
   getGetBookmarksQueryKey,
   getGetCategoriesQueryKey,
+  getGetProfilesQueryKey,
   getGetStatsQueryKey
 } from "@workspace/api-client-react";
 import { useToast } from "@/hooks/use-toast";
+import { useActiveProfile } from "@/hooks/use-active-profile";
 
 export function useBookmarkActions() {
   const queryClient = useQueryClient();
   const { toast } = useToast();
+  const { activeProfileId } = useActiveProfile();
 
   const invalidateBookmarks = () => {
-    queryClient.invalidateQueries({ queryKey: getGetBookmarksQueryKey() });
-    queryClient.invalidateQueries({ queryKey: getGetStatsQueryKey() });
+    queryClient.invalidateQueries({ queryKey: getGetBookmarksQueryKey(activeProfileId) });
+    queryClient.invalidateQueries({ queryKey: getGetStatsQueryKey(activeProfileId) });
+    queryClient.invalidateQueries({ queryKey: getGetProfilesQueryKey() });
   };
 
   const invalidateCategories = () => {
-    queryClient.invalidateQueries({ queryKey: getGetCategoriesQueryKey() });
-    queryClient.invalidateQueries({ queryKey: getGetStatsQueryKey() });
+    queryClient.invalidateQueries({ queryKey: getGetCategoriesQueryKey(activeProfileId) });
+    queryClient.invalidateQueries({ queryKey: getGetStatsQueryKey(activeProfileId) });
   };
 
   const updateBookmark = useUpdateBookmark({

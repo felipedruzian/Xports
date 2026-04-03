@@ -8,6 +8,7 @@ export type BodyType<T> = T;
 
 const NO_BODY_STATUS = new Set([204, 205, 304]);
 const DEFAULT_JSON_ACCEPT = "application/json, application/problem+json";
+const ACTIVE_PROFILE_STORAGE_KEY = "xport.activeProfileId";
 
 function isRequest(input: RequestInfo | URL): input is Request {
   return typeof Request !== "undefined" && input instanceof Request;
@@ -42,6 +43,19 @@ function mergeHeaders(...sources: Array<HeadersInit | undefined>): Headers {
   }
 
   return headers;
+}
+
+function readActiveProfileId(): string | null {
+  if (typeof window === "undefined") return null;
+
+  try {
+    const value = window.localStorage.getItem(ACTIVE_PROFILE_STORAGE_KEY);
+    if (!value) return null;
+    const parsed = Number(value);
+    return Number.isInteger(parsed) && parsed > 0 ? String(parsed) : null;
+  } catch {
+    return null;
+  }
 }
 
 function getMediaType(headers: Headers): string | null {
@@ -297,9 +311,21 @@ export async function customFetch<T = unknown>(
     headers.set("accept", DEFAULT_JSON_ACCEPT);
   }
 
+  if (!headers.has("x-xport-profile-id")) {
+    const activeProfileId = readActiveProfileId();
+    if (activeProfileId) {
+      headers.set("x-xport-profile-id", activeProfileId);
+    }
+  }
+
   const requestInfo = { method, url: resolveUrl(input) };
 
-  const response = await fetch(input, { ...init, method, headers });
+  const response = await fetch(input, {
+    credentials: init.credentials ?? "same-origin",
+    ...init,
+    method,
+    headers,
+  });
 
   if (!response.ok) {
     const errorData = await parseErrorBody(response, method);

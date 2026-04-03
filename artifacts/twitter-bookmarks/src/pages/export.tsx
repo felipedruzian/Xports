@@ -1,16 +1,28 @@
 import { Layout } from "@/components/layout";
 import { useGetCategories } from "@workspace/api-client-react";
+import { ProfileEmptyState } from "@/components/profile-empty-state";
+import { useActiveProfile } from "@/hooks/use-active-profile";
 import { useState } from "react";
 import { motion } from "framer-motion";
 import { Download, FileJson, FileSpreadsheet } from "lucide-react";
 
 export default function Export() {
-  const { data: categories } = useGetCategories();
+  const { activeProfile, activeProfileId } = useActiveProfile();
+  const { data: categories } = useGetCategories(activeProfileId, {
+    query: {
+      enabled: Boolean(activeProfileId),
+    },
+  });
   const [selectedCategory, setSelectedCategory] = useState<string>("");
 
   const handleExport = (format: 'json' | 'csv') => {
+    if (!activeProfileId) {
+      return;
+    }
+
     const params = new URLSearchParams();
     params.set('format', format);
+    params.set('profileId', String(activeProfileId));
     if (selectedCategory) {
       params.set('category', selectedCategory);
     }
@@ -19,12 +31,25 @@ export default function Export() {
     window.open(`/api/bookmarks/export?${params.toString()}`, '_blank');
   };
 
+  if (!activeProfile) {
+    return (
+      <Layout>
+        <ProfileEmptyState
+          title="Nenhum perfil para exportar"
+          description="Conecte ou importe um perfil primeiro para exportar bookmarks separados por conta."
+        />
+      </Layout>
+    );
+  }
+
   return (
     <Layout>
       <div className="max-w-3xl mx-auto">
         <div className="mb-10">
           <h1 className="text-4xl font-display font-bold text-foreground">Export Data</h1>
-          <p className="text-muted-foreground mt-2 text-lg">Take your organized bookmarks anywhere.</p>
+          <p className="text-muted-foreground mt-2 text-lg">
+            Exporte os bookmarks organizados de @{activeProfile.handle}.
+          </p>
         </div>
 
         <motion.div 

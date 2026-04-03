@@ -1,5 +1,7 @@
 import { Layout } from "@/components/layout";
 import { useGetStats } from "@workspace/api-client-react";
+import { ProfileEmptyState } from "@/components/profile-empty-state";
+import { useActiveProfile } from "@/hooks/use-active-profile";
 import { motion } from "framer-motion";
 import { 
   BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell,
@@ -9,7 +11,23 @@ import { Bookmark, FolderOpen, AlertCircle } from "lucide-react";
 import { Link } from "wouter";
 
 export default function Dashboard() {
-  const { data: stats, isLoading, error } = useGetStats();
+  const { activeProfile, activeProfileId } = useActiveProfile();
+  const { data: stats, isLoading, error } = useGetStats(activeProfileId, {
+    query: {
+      enabled: Boolean(activeProfileId),
+    },
+  });
+
+  if (!activeProfile) {
+    return (
+      <Layout>
+        <ProfileEmptyState
+          title="Nenhum perfil conectado"
+          description="Importe um JSON gerado no X/Twitter para criar o primeiro perfil e separar os bookmarks por conta."
+        />
+      </Layout>
+    );
+  }
 
   if (isLoading) {
     return (
@@ -52,7 +70,9 @@ export default function Dashboard() {
         <div className="flex justify-between items-end mb-8">
           <div>
             <h1 className="text-4xl font-display font-bold text-foreground">Dashboard</h1>
-            <p className="text-muted-foreground mt-2 text-lg">Your bookmark collection at a glance.</p>
+            <p className="text-muted-foreground mt-2 text-lg">
+              {activeProfile.displayName} (@{activeProfile.handle}) em resumo.
+            </p>
           </div>
           <Link 
             href="/import" 

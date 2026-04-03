@@ -1,19 +1,8 @@
 import app from "./app";
+import { config } from "./config";
 
-const rawPort = process.env["PORT"];
-
-if (!rawPort) {
-  throw new Error(
-    "PORT environment variable is required but was not provided.",
+app.listen(config.appPort, config.appHost, () => {
+  console.log(
+    `Server listening on http://${config.appHost}:${config.appPort}`,
   );
-}
-
-const port = Number(rawPort);
-
-if (Number.isNaN(port) || port <= 0) {
-  throw new Error(`Invalid PORT value: "${rawPort}"`);
-}
-
-app.listen(port, () => {
-  console.log(`Server listening on port ${port}`);
 });
