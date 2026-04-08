@@ -7,8 +7,37 @@ import {
   BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell,
   PieChart, Pie
 } from "recharts";
-import { Bookmark, FolderOpen, AlertCircle, LogOut } from "lucide-react";
+import { Bookmark, FolderOpen, AlertCircle, LogOut, Sparkles } from "lucide-react";
 import { Link } from "wouter";
+
+const CHANGELOG = [
+  {
+    version: "2026-04-08",
+    label: "UI overhaul",
+    items: [
+      "Ordenação de bookmarks: mais recentes, mais curtidos, mais retweetados e mais",
+      "Thumbnails de foto/vídeo/GIF inline nos cards",
+      "Download de mídia corrigido — não exibe mais a URL de thumbnail como opção separada",
+      "Avatares de perfil corrigidos nos cards (referrer policy + fallback)",
+      "Per-page selector (10 / 20 / 50) e paginação direta por número",
+      "Botão Deslogar na sidebar e no dashboard",
+      "Categorias: link 'Ver bookmarks' em cada card",
+      "Import: instruções reescritas com aviso de 'allow pasting' e tempo de execução",
+      "Import: bloco de criação manual de perfil removido",
+      "Performance: backdrop-blur removido dos cards, animações simplificadas",
+    ],
+  },
+  {
+    version: "anterior",
+    label: "Setup multi-perfil",
+    items: [
+      "Suporte a múltiplos perfis X/Twitter isolados por conta",
+      "Auto-categorização por IA (OpenAI / Ollama), mídia, autor, keyword e período",
+      "Script de coleta com scroll automático e exportação de perfil embutida",
+      "Exportação JSON e CSV com filtro por categoria",
+    ],
+  },
+];
 
 export default function Dashboard() {
   const { activeProfile, activeProfileId, setActiveProfileId } = useActiveProfile();
@@ -109,96 +138,122 @@ export default function Dashboard() {
         </div>
 
         {/* Charts Row */}
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          <motion.div 
-            initial={{ opacity: 0, scale: 0.95 }}
-            animate={{ opacity: 1, scale: 1 }}
-            transition={{ duration: 0.5, delay: 0.4 }}
-            className="lg:col-span-2 glass-panel rounded-3xl p-6 md:p-8"
+        <div className="grid grid-cols-1 lg:grid-cols-5 gap-6 mb-6">
+          {/* Bar chart — wider */}
+          <motion.div
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.4, delay: 0.4 }}
+            className="lg:col-span-3 glass-panel rounded-2xl p-5"
           >
-            <h3 className="text-xl font-bold font-display mb-6">Bookmarks by Category</h3>
+            <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide mb-4">Por categoria</h3>
             {chartData.length > 0 ? (
-              <div className="h-72">
+              <div className="h-44">
                 <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={chartData} margin={{ top: 0, right: 0, left: -20, bottom: 0 }}>
-                    <XAxis 
-                      dataKey="name" 
-                      axisLine={false} 
-                      tickLine={false} 
-                      tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 12 }}
-                      dy={10}
+                  <BarChart data={chartData.slice(0, 8)} margin={{ top: 0, right: 0, left: -24, bottom: 0 }}>
+                    <XAxis
+                      dataKey="name"
+                      axisLine={false}
+                      tickLine={false}
+                      tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 11 }}
+                      dy={8}
                     />
-                    <YAxis 
-                      axisLine={false} 
-                      tickLine={false} 
-                      tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 12 }}
+                    <YAxis
+                      axisLine={false}
+                      tickLine={false}
+                      tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 11 }}
                     />
-                    <Tooltip 
+                    <Tooltip
                       cursor={{ fill: 'hsl(var(--secondary))' }}
-                      contentStyle={{ backgroundColor: 'hsl(var(--card))', borderRadius: '12px', border: '1px solid hsl(var(--border))' }}
+                      contentStyle={{ backgroundColor: 'hsl(var(--card))', borderRadius: '10px', border: '1px solid hsl(var(--border))', fontSize: 12 }}
                       itemStyle={{ color: 'hsl(var(--foreground))' }}
                     />
-                    <Bar dataKey="count" radius={[6, 6, 0, 0]}>
-                      {chartData.map((entry, index) => (
-                        <Cell key={`cell-${index}`} fill={`hsl(217, 91%, ${60 - (index * 5)}%)`} />
+                    <Bar dataKey="count" radius={[4, 4, 0, 0]}>
+                      {chartData.slice(0, 8).map((_, index) => (
+                        <Cell key={`cell-${index}`} fill={`hsl(217, 91%, ${60 - index * 4}%)`} />
                       ))}
                     </Bar>
                   </BarChart>
                 </ResponsiveContainer>
               </div>
             ) : (
-              <div className="h-72 flex items-center justify-center text-muted-foreground border border-dashed border-border rounded-xl">
-                No categories found yet.
+              <div className="h-44 flex items-center justify-center text-sm text-muted-foreground border border-dashed border-border rounded-xl">
+                Nenhuma categoria ainda.
               </div>
             )}
           </motion.div>
 
-          <motion.div 
-            initial={{ opacity: 0, scale: 0.95 }}
-            animate={{ opacity: 1, scale: 1 }}
-            transition={{ duration: 0.5, delay: 0.5 }}
-            className="glass-panel rounded-3xl p-6 md:p-8 flex flex-col items-center justify-center"
+          {/* Pie chart */}
+          <motion.div
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.4, delay: 0.5 }}
+            className="lg:col-span-2 glass-panel rounded-2xl p-5 flex flex-col"
           >
-            <h3 className="text-xl font-bold font-display w-full text-left mb-2">Categorization</h3>
-            
-            <div className="h-56 w-full relative">
+            <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide mb-2">Categorização</h3>
+            <div className="h-40 w-full relative">
               <ResponsiveContainer width="100%" height="100%">
                 <PieChart>
                   <Pie
                     data={[
-                      { name: "Categorized", value: stats.categorized, fill: "hsl(var(--primary))" },
-                      { name: "Uncategorized", value: stats.uncategorized, fill: "hsl(var(--muted))" }
+                      { name: "Categorizados", value: stats.categorized, fill: "hsl(var(--primary))" },
+                      { name: "Sem categoria", value: stats.uncategorized, fill: "hsl(var(--muted))" },
                     ]}
-                    cx="50%"
-                    cy="50%"
-                    innerRadius={60}
-                    outerRadius={80}
-                    paddingAngle={5}
+                    cx="50%" cy="50%"
+                    innerRadius={44} outerRadius={60}
+                    paddingAngle={4}
                     dataKey="value"
                     stroke="none"
                   />
-                  <Tooltip 
-                    contentStyle={{ backgroundColor: 'hsl(var(--card))', borderRadius: '12px', border: 'none' }}
+                  <Tooltip
+                    contentStyle={{ backgroundColor: 'hsl(var(--card))', borderRadius: '10px', border: 'none', fontSize: 12 }}
                     itemStyle={{ color: 'hsl(var(--foreground))' }}
                   />
                 </PieChart>
               </ResponsiveContainer>
               <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
-                <span className="text-3xl font-bold">{Math.round((stats.categorized / (stats.total || 1)) * 100)}%</span>
-                <span className="text-xs text-muted-foreground">Done</span>
+                <span className="text-2xl font-bold">{Math.round((stats.categorized / (stats.total || 1)) * 100)}%</span>
+                <span className="text-xs text-muted-foreground">categorizados</span>
               </div>
             </div>
-            
             {stats.uncategorized > 0 && (
-              <Link 
-                href="/bookmarks"
-                className="mt-4 text-sm text-primary hover:text-blue-400 hover:underline transition-all"
-              >
-                Categorize {stats.uncategorized} items →
+              <Link href="/bookmarks?category=uncategorized" className="mt-auto text-sm text-primary hover:underline">
+                Categorizar {stats.uncategorized} pendentes →
               </Link>
             )}
           </motion.div>
         </div>
+
+        {/* Changelog — full width, items in grid */}
+        <motion.div
+          initial={{ opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.4, delay: 0.6 }}
+          className="glass-panel rounded-2xl p-5"
+        >
+          <div className="flex items-center gap-2 mb-4">
+            <Sparkles className="w-4 h-4 text-primary" />
+            <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide">Últimas melhorias</h3>
+          </div>
+          <div className="space-y-5">
+            {CHANGELOG.map((release) => (
+              <div key={release.version}>
+                <div className="flex items-center gap-2 mb-3">
+                  <span className="text-xs font-mono px-2 py-0.5 rounded bg-primary/10 text-primary border border-primary/20">{release.version}</span>
+                  <span className="text-sm font-semibold text-foreground">{release.label}</span>
+                </div>
+                <ul className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-6 gap-y-1.5">
+                  {release.items.map((item, i) => (
+                    <li key={i} className="text-sm text-muted-foreground flex gap-2">
+                      <span className="text-primary shrink-0 mt-0.5">·</span>
+                      {item}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+          </div>
+        </motion.div>
       </motion.div>
     </Layout>
   );
