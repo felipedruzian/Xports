@@ -5,6 +5,7 @@ import {
   Bookmark,
   Download,
   LayoutDashboard,
+  LogOut,
   Tags,
   UploadCloud,
 } from "lucide-react";
@@ -145,13 +146,22 @@ export function Layout({ children }: LayoutProps) {
               </select>
             </div>
 
-            <Link
-              href="/import"
-              className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-xl bg-primary text-primary-foreground text-sm font-medium hover:opacity-90"
-            >
-              <UploadCloud className="w-4 h-4" />
-              Importar ou conectar perfil
-            </Link>
+            <div className="flex gap-2">
+              <Link
+                href="/import"
+                className="flex-1 flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-primary text-primary-foreground text-sm font-medium hover:opacity-90"
+              >
+                <UploadCloud className="w-3.5 h-3.5" />
+                Importar
+              </Link>
+              <button
+                onClick={() => setActiveProfileId(null)}
+                title="Deslogar do perfil ativo"
+                className="flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-secondary text-muted-foreground text-sm font-medium hover:text-destructive hover:bg-destructive/10 transition-colors"
+              >
+                <LogOut className="w-3.5 h-3.5" />
+              </button>
+            </div>
           </div>
         </div>
       </aside>

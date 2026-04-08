@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useMemo } from "react";
 import { Layout } from "@/components/layout";
 import { ProfileEmptyState } from "@/components/profile-empty-state";
 import {
@@ -11,20 +11,23 @@ import { useBookmarkActions } from "@/hooks/use-bookmark-actions";
 import { Bookmark as BookmarkType } from "@workspace/api-client-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { formatDate, formatNumber, cn } from "@/lib/utils";
-import { 
-  Search, 
-  Filter, 
+import {
+  Search,
+  Filter,
   Wand2,
   User,
   Film,
-  MessageCircle, 
-  Repeat2, 
-  Heart, 
+  MessageCircle,
+  Repeat2,
+  Heart,
   ExternalLink,
   Edit3,
   Trash2,
   Image as ImageIcon,
-  ChevronDown
+  ChevronDown,
+  ArrowUpDown,
+  ChevronLeft,
+  ChevronRight,
 } from "lucide-react";
 import {
   Dialog,
@@ -38,8 +41,13 @@ export default function Bookmarks() {
   const { activeProfile, activeProfileId } = useActiveProfile();
   const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
-  const [selectedCategory, setSelectedCategory] = useState<string>("");
+  const [selectedCategory, setSelectedCategory] = useState<string>(() =>
+    new URLSearchParams(window.location.search).get("category") ?? ""
+  );
   const [page, setPage] = useState(1);
+  const [limit, setLimit] = useState(20);
+  const [sortBy, setSortBy] = useState<"createdAt" | "bookmarkedAt" | "likeCount" | "retweetCount">("createdAt");
+  const [sortOrder, setSortOrder] = useState<"asc" | "desc">("desc");
   const [aiProvider, setAiProvider] = useState("");
   const [aiModel, setAiModel] = useState("");
 
@@ -48,11 +56,13 @@ export default function Bookmarks() {
     return () => clearTimeout(handler);
   }, [search]);
 
-  const { data, isLoading } = useGetBookmarks(activeProfileId, { 
-    search: debouncedSearch, 
+  const { data, isLoading } = useGetBookmarks(activeProfileId, {
+    search: debouncedSearch,
     category: selectedCategory || undefined,
-    page, 
-    limit: 20 
+    page,
+    limit,
+    sortBy,
+    sortOrder,
   }, {
     query: {
       enabled: Boolean(activeProfileId),
@@ -294,37 +304,65 @@ export default function Bookmarks() {
         </div>
 
         {/* Filters */}
-        <div className="flex flex-col md:flex-row gap-4">
-          <div className="relative flex-1">
-            <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground w-5 h-5" />
-            <input 
-              type="text"
-              placeholder="Buscar por texto, autor ou tags..."
-              value={search}
-              onChange={(e) => {
-                setSearch(e.target.value);
-                setPage(1);
-              }}
-              className="w-full pl-12 pr-4 py-3 bg-card border border-border rounded-xl focus:outline-none focus:ring-2 focus:ring-primary/50 transition-all text-foreground"
-            />
+        <div className="flex flex-col gap-3">
+          <div className="flex flex-col md:flex-row gap-3">
+            <div className="relative flex-1">
+              <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground w-5 h-5" />
+              <input
+                type="text"
+                placeholder="Buscar por texto, autor ou tags..."
+                value={search}
+                onChange={(e) => { setSearch(e.target.value); setPage(1); }}
+                className="w-full pl-12 pr-4 py-3 bg-card border border-border rounded-xl focus:outline-none focus:ring-2 focus:ring-primary/50 transition-all text-foreground"
+              />
+            </div>
+            <div className="relative w-full md:w-56">
+              <Filter className="absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground w-4 h-4" />
+              <select
+                value={selectedCategory}
+                onChange={(e) => { setSelectedCategory(e.target.value); setPage(1); }}
+                className="w-full pl-11 pr-4 py-3 bg-card border border-border rounded-xl focus:outline-none focus:ring-2 focus:ring-primary/50 transition-all text-foreground appearance-none"
+              >
+                <option value="">Todas as categorias</option>
+                <option value="uncategorized">Sem categoria</option>
+                {categories?.map(c => (
+                  <option key={c.id} value={c.name}>{c.name}</option>
+                ))}
+              </select>
+            </div>
           </div>
-          
-          <div className="relative w-full md:w-64">
-            <Filter className="absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground w-5 h-5" />
+          <div className="flex flex-wrap gap-3 items-center">
+            <div className="flex items-center gap-2">
+              <ArrowUpDown className="w-4 h-4 text-muted-foreground" />
+              <select
+                value={`${sortBy}:${sortOrder}`}
+                onChange={(e) => {
+                  const [by, order] = e.target.value.split(":") as [typeof sortBy, typeof sortOrder];
+                  setSortBy(by); setSortOrder(order); setPage(1);
+                }}
+                className="px-3 py-2 bg-card border border-border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary/50 text-foreground appearance-none"
+              >
+                <option value="createdAt:desc">Mais recentes</option>
+                <option value="createdAt:asc">Mais antigos</option>
+                <option value="bookmarkedAt:desc">Salvos recentemente</option>
+                <option value="likeCount:desc">Mais curtidos</option>
+                <option value="retweetCount:desc">Mais retweetados</option>
+              </select>
+            </div>
             <select
-              value={selectedCategory}
-              onChange={(e) => {
-                setSelectedCategory(e.target.value);
-                setPage(1);
-              }}
-              className="w-full pl-12 pr-10 py-3 bg-card border border-border rounded-xl focus:outline-none focus:ring-2 focus:ring-primary/50 transition-all text-foreground appearance-none"
+              value={limit}
+              onChange={(e) => { setLimit(Number(e.target.value)); setPage(1); }}
+              className="px-3 py-2 bg-card border border-border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary/50 text-foreground appearance-none"
             >
-              <option value="">Todas as categorias</option>
-              <option value="uncategorized">Sem categoria</option>
-              {categories?.map(c => (
-                <option key={c.id} value={c.name}>{c.name}</option>
-              ))}
+              <option value={10}>10 por página</option>
+              <option value={20}>20 por página</option>
+              <option value={50}>50 por página</option>
             </select>
+            {data && (
+              <span className="text-xs text-muted-foreground ml-auto">
+                {data.total.toLocaleString()} bookmarks
+              </span>
+            )}
           </div>
         </div>
 
@@ -356,32 +394,87 @@ export default function Bookmarks() {
             </div>
             
             {/* Pagination */}
-            {data && data.total > data.limit && (
-              <div className="flex justify-center gap-2 mt-8">
-                <button
-                  onClick={() => setPage(p => Math.max(1, p - 1))}
-                  disabled={page === 1}
-                  className="px-4 py-2 rounded-lg bg-secondary text-secondary-foreground hover:bg-secondary/80 disabled:opacity-50"
-                >
-                  Previous
-                </button>
-                <span className="flex items-center px-4 text-muted-foreground">
-                  Page {page} of {Math.ceil(data.total / data.limit)}
-                </span>
-                <button
-                  onClick={() => setPage(p => p + 1)}
-                  disabled={page >= Math.ceil(data.total / data.limit)}
-                  className="px-4 py-2 rounded-lg bg-secondary text-secondary-foreground hover:bg-secondary/80 disabled:opacity-50"
-                >
-                  Next
-                </button>
-              </div>
-            )}
+            {data && data.total > limit && (() => {
+              const totalPages = Math.ceil(data.total / limit);
+              return (
+                <div className="flex justify-center items-center gap-2 mt-8 flex-wrap">
+                  <button
+                    onClick={() => setPage(1)}
+                    disabled={page === 1}
+                    className="px-3 py-2 rounded-lg bg-secondary text-secondary-foreground hover:bg-secondary/80 disabled:opacity-40 text-sm"
+                  >
+                    «
+                  </button>
+                  <button
+                    onClick={() => setPage(p => Math.max(1, p - 1))}
+                    disabled={page === 1}
+                    className="p-2 rounded-lg bg-secondary text-secondary-foreground hover:bg-secondary/80 disabled:opacity-40"
+                  >
+                    <ChevronLeft className="w-4 h-4" />
+                  </button>
+                  <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                    <span>Página</span>
+                    <input
+                      type="number"
+                      min={1}
+                      max={totalPages}
+                      value={page}
+                      onChange={(e) => {
+                        const v = Number(e.target.value);
+                        if (v >= 1 && v <= totalPages) setPage(v);
+                      }}
+                      className="w-14 px-2 py-1.5 bg-card border border-border rounded-lg text-center focus:ring-2 focus:ring-primary outline-none text-foreground"
+                    />
+                    <span>de {totalPages}</span>
+                  </div>
+                  <button
+                    onClick={() => setPage(p => Math.min(totalPages, p + 1))}
+                    disabled={page >= totalPages}
+                    className="p-2 rounded-lg bg-secondary text-secondary-foreground hover:bg-secondary/80 disabled:opacity-40"
+                  >
+                    <ChevronRight className="w-4 h-4" />
+                  </button>
+                  <button
+                    onClick={() => setPage(totalPages)}
+                    disabled={page === totalPages}
+                    className="px-3 py-2 rounded-lg bg-secondary text-secondary-foreground hover:bg-secondary/80 disabled:opacity-40 text-sm"
+                  >
+                    »
+                  </button>
+                </div>
+              );
+            })()}
           </>
         )}
       </div>
     </Layout>
   );
+}
+
+function getMediaInfo(mediaUrls: string[]) {
+  const isThumb = (u: string) => /video_thumb|_thumb/.test(u);
+  const urls = mediaUrls ?? [];
+  const allJoined = urls.join(" ");
+
+  const mediaType: "Vídeo" | "GIF" | "Foto" | null =
+    /amplify_video|ext_tw_video/.test(allJoined) ? "Vídeo" :
+    /tweet_video/.test(allJoined) ? "GIF" :
+    /pbs\.twimg\.com\/media\//.test(allJoined) ? "Foto" : null;
+
+  const photoUrl = urls.find(u => /pbs\.twimg\.com\/media\//.test(u));
+  const thumbnail: string | null =
+    urls.find(u => isThumb(u)) ??
+    (photoUrl ? photoUrl.replace(/[?&]name=\w+/, '') + "?name=small" : null);
+
+  const downloadable = urls
+    .map((url, i) => ({ url, originalIndex: i }))
+    .filter(({ url }) => !isThumb(url))
+    .map(({ url, originalIndex }, i) => ({
+      originalIndex,
+      label: mediaType === "Foto" ? (urls.filter(u => !isThumb(u)).length > 1 ? `Foto ${i + 1}` : "Foto") : mediaType ?? `Mídia ${i + 1}`,
+    }));
+
+  return { mediaType, thumbnail: mediaType ? thumbnail : null, downloadable };
 }
 
 function BookmarkCard({ bookmark, categories }: { bookmark: BookmarkType, categories: any[] }) {
@@ -393,6 +486,11 @@ function BookmarkCard({ bookmark, categories }: { bookmark: BookmarkType, catego
     notes: bookmark.notes || "",
     tags: bookmark.tags.join(", ")
   });
+
+  const { mediaType, thumbnail: mediaThumbnail, downloadable: downloadableMedia } = useMemo(
+    () => getMediaInfo(bookmark.mediaUrls ?? []),
+    [bookmark.mediaUrls]
+  );
 
   const handleSave = () => {
     updateBookmark.mutate({
@@ -409,23 +507,36 @@ function BookmarkCard({ bookmark, categories }: { bookmark: BookmarkType, catego
 
   return (
     <>
-      <motion.div 
-        layout
-        initial={{ opacity: 0, scale: 0.95 }}
-        animate={{ opacity: 1, scale: 1 }}
-        exit={{ opacity: 0, scale: 0.95 }}
-        className="glass-panel rounded-2xl p-6 flex flex-col group hover:border-border/80 transition-all hover:shadow-xl hover:-translate-y-1"
+      <motion.div
+        initial={{ opacity: 0, y: 8 }}
+        animate={{ opacity: 1, y: 0 }}
+        exit={{ opacity: 0 }}
+        transition={{ duration: 0.15 }}
+        className="bg-card/80 border border-white/5 shadow-lg rounded-2xl p-6 flex flex-col group hover:border-white/10 transition-colors hover:shadow-xl will-change-transform hover:-translate-y-px"
       >
         {/* Header: Author & Actions */}
         <div className="flex justify-between items-start mb-4">
           <div className="flex items-center gap-3 overflow-hidden">
             {bookmark.authorAvatar ? (
-              <img src={bookmark.authorAvatar} alt="" className="w-10 h-10 rounded-full bg-secondary object-cover" />
-            ) : (
-              <div className="w-10 h-10 rounded-full bg-gradient-to-br from-primary to-blue-600 flex items-center justify-center text-white font-bold text-sm">
-                {bookmark.authorName.charAt(0)}
-              </div>
-            )}
+              <img
+                src={bookmark.authorAvatar}
+                alt=""
+                referrerPolicy="no-referrer"
+                className="w-10 h-10 rounded-full bg-secondary object-cover"
+                onError={(e) => {
+                  const img = e.currentTarget;
+                  img.style.display = "none";
+                  const fallback = img.nextElementSibling as HTMLElement | null;
+                  if (fallback) fallback.style.display = "flex";
+                }}
+              />
+            ) : null}
+            <div
+              className="w-10 h-10 rounded-full bg-gradient-to-br from-primary to-blue-600 items-center justify-center text-white font-bold text-sm"
+              style={{ display: bookmark.authorAvatar ? "none" : "flex" }}
+            >
+              {bookmark.authorName.charAt(0)}
+            </div>
             <div className="truncate">
               <h4 className="font-semibold text-foreground truncate">{bookmark.authorName}</h4>
               <p className="text-xs text-muted-foreground truncate">@{bookmark.authorHandle}</p>
@@ -436,14 +547,14 @@ function BookmarkCard({ bookmark, categories }: { bookmark: BookmarkType, catego
             <button onClick={() => setIsEditing(true)} className="p-1.5 text-muted-foreground hover:text-primary bg-secondary/50 rounded-md" title="Editar">
               <Edit3 className="w-4 h-4" />
             </button>
-            {bookmark.mediaUrls && bookmark.mediaUrls.length > 0 && (
+            {downloadableMedia.length > 0 && (
               <div className="relative group/dl">
                 <button
                   className="p-1.5 text-muted-foreground hover:text-emerald-400 bg-secondary/50 rounded-md"
                   title="Baixar mídia"
                   onClick={() => {
-                    if (bookmark.mediaUrls.length === 1) {
-                      window.open(`/api/bookmarks/${bookmark.id}/media?index=0`, "_blank");
+                    if (downloadableMedia.length === 1) {
+                      window.open(`/api/bookmarks/${bookmark.id}/media?index=${downloadableMedia[0].originalIndex}`, "_blank");
                     } else {
                       setShowDownloadMenu(v => !v);
                     }
@@ -451,12 +562,12 @@ function BookmarkCard({ bookmark, categories }: { bookmark: BookmarkType, catego
                 >
                   <ImageIcon className="w-4 h-4" />
                 </button>
-                {showDownloadMenu && bookmark.mediaUrls.length > 1 && (
+                {showDownloadMenu && downloadableMedia.length > 1 && (
                   <div className="absolute right-0 top-full mt-1 bg-card border border-border rounded-xl shadow-2xl z-50 min-w-[140px] overflow-hidden">
-                    {bookmark.mediaUrls.map((_, i) => (
+                    {downloadableMedia.map((item, i) => (
                       <a
-                        key={i}
-                        href={`/api/bookmarks/${bookmark.id}/media?index=${i}`}
+                        key={item.originalIndex}
+                        href={`/api/bookmarks/${bookmark.id}/media?index=${item.originalIndex}`}
                         download
                         target="_blank"
                         rel="noreferrer"
@@ -464,7 +575,7 @@ function BookmarkCard({ bookmark, categories }: { bookmark: BookmarkType, catego
                         onClick={() => setShowDownloadMenu(false)}
                       >
                         <ImageIcon className="w-3 h-3 text-muted-foreground" />
-                        Mídia {i + 1}
+                        {item.label}
                       </a>
                     ))}
                   </div>
@@ -478,57 +589,65 @@ function BookmarkCard({ bookmark, categories }: { bookmark: BookmarkType, catego
         </div>
 
         {/* Content */}
-        <p className="text-sm text-foreground/90 line-clamp-4 flex-1 mb-4 whitespace-pre-wrap">
+        <p className="text-sm text-foreground/90 line-clamp-3 mb-3 whitespace-pre-wrap">
           {bookmark.text}
         </p>
 
-        {/* Media indicators */}
-        {bookmark.mediaUrls && bookmark.mediaUrls.length > 0 && (() => {
-          const urls = bookmark.mediaUrls.join(" ");
-          const isVideo = /amplify_video|ext_tw_video/.test(urls);
-          const isGif = !isVideo && /tweet_video/.test(urls);
-          const isPhoto = !isVideo && !isGif && /pbs\.twimg\.com\/media\//.test(urls);
-          return (
-            <div className="flex gap-2 mb-4">
-              <div className={`flex items-center gap-1.5 px-2 py-1 rounded text-xs border border-white/5 ${
-                isVideo ? "bg-red-500/10 text-red-400" :
-                isGif ? "bg-yellow-500/10 text-yellow-400" :
-                isPhoto ? "bg-emerald-500/10 text-emerald-400" :
-                "bg-secondary/50 text-muted-foreground"
-              }`}>
-                {isVideo ? <Film className="w-3 h-3" /> : isGif ? <span className="font-bold text-[10px]">GIF</span> : <ImageIcon className="w-3 h-3" />}
-                {isVideo ? "Vídeo" : isGif ? "GIF" : "Foto"}
-              </div>
+        {/* Media thumbnail */}
+        {mediaThumbnail && (
+          <a
+            href={bookmark.tweetUrl}
+            target="_blank"
+            rel="noreferrer"
+            className="block mb-3 rounded-xl overflow-hidden border border-white/5 relative group/thumb"
+          >
+            <img
+              src={mediaThumbnail}
+              alt=""
+              referrerPolicy="no-referrer"
+              className="w-full max-h-48 object-cover"
+              onError={(e) => { (e.currentTarget.parentElement as HTMLElement).style.display = "none"; }}
+            />
+            <div className="absolute inset-0 bg-black/0 group-hover/thumb:bg-black/20 transition-colors flex items-center justify-center">
+              {mediaType !== "Foto" && (
+                <div className="w-10 h-10 rounded-full bg-black/50 flex items-center justify-center opacity-0 group-hover/thumb:opacity-100 transition-opacity">
+                  {mediaType === "Vídeo" || mediaType === "GIF"
+                    ? <Film className="w-5 h-5 text-white" />
+                    : <ImageIcon className="w-5 h-5 text-white" />}
+                </div>
+              )}
             </div>
-          );
-        })()}
+            <div className={`absolute top-2 left-2 flex items-center gap-1 px-2 py-0.5 rounded text-xs font-medium ${
+              mediaType === "Vídeo" ? "bg-red-500/80 text-white" :
+              mediaType === "GIF" ? "bg-yellow-500/80 text-black" :
+              "bg-black/50 text-white"
+            }`}>
+              {mediaType === "Vídeo" ? <Film className="w-3 h-3" /> : mediaType === "GIF" ? <span className="font-bold text-[10px]">GIF</span> : <ImageIcon className="w-3 h-3" />}
+              {mediaType}
+            </div>
+          </a>
+        )}
 
         {/* Stats & Meta */}
-        <div className="mt-auto pt-4 border-t border-white/5 space-y-3">
-          <div className="flex justify-between items-center text-xs text-muted-foreground">
-            <div className="flex items-center gap-4">
-              <span className="flex items-center gap-1"><MessageCircle className="w-3.5 h-3.5" /> {formatNumber(bookmark.replyCount)}</span>
-              <span className="flex items-center gap-1"><Repeat2 className="w-3.5 h-3.5" /> {formatNumber(bookmark.retweetCount)}</span>
-              <span className="flex items-center gap-1"><Heart className="w-3.5 h-3.5" /> {formatNumber(bookmark.likeCount)}</span>
+        <div className="mt-auto pt-3 border-t border-white/5">
+          <div className="flex justify-between items-center text-xs text-muted-foreground mb-2">
+            <div className="flex items-center gap-3">
+              <span className="flex items-center gap-1"><MessageCircle className="w-3 h-3" /> {formatNumber(bookmark.replyCount)}</span>
+              <span className="flex items-center gap-1"><Repeat2 className="w-3 h-3" /> {formatNumber(bookmark.retweetCount)}</span>
+              <span className="flex items-center gap-1"><Heart className="w-3 h-3" /> {formatNumber(bookmark.likeCount)}</span>
             </div>
-            <span>{formatDate(bookmark.createdAt)}</span>
+            <span className="text-[11px]">{formatDate(bookmark.createdAt)}</span>
           </div>
-          
-          <div className="flex flex-wrap gap-2 items-center">
-            {bookmark.categoryName ? (
-              <span className="px-2 py-1 rounded-md bg-primary/10 text-primary text-xs font-medium border border-primary/20">
+          <div className="flex flex-wrap gap-1.5 items-center">
+            {bookmark.categoryName && (
+              <span className="px-2 py-0.5 rounded bg-primary/10 text-primary text-[11px] font-medium border border-primary/20">
                 {bookmark.categoryName}
               </span>
-            ) : (
-              <span className="px-2 py-1 rounded-md bg-secondary text-muted-foreground text-xs border border-border">
-                Uncategorized
-              </span>
             )}
-            
             {bookmark.tags?.slice(0, 3).map(tag => (
-              <span key={tag} className="text-xs text-muted-foreground">#{tag}</span>
+              <span key={tag} className="text-[11px] text-muted-foreground">#{tag}</span>
             ))}
-            {bookmark.tags?.length > 3 && <span className="text-xs text-muted-foreground">+{bookmark.tags.length - 3}</span>}
+            {bookmark.tags?.length > 3 && <span className="text-[11px] text-muted-foreground">+{bookmark.tags.length - 3}</span>}
           </div>
         </div>
       </motion.div>

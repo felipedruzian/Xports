@@ -6,7 +6,8 @@ import { useBookmarkActions } from "@/hooks/use-bookmark-actions";
 import { useActiveProfile } from "@/hooks/use-active-profile";
 import { Category } from "@workspace/api-client-react";
 import { motion } from "framer-motion";
-import { Plus, Edit2, Trash2, Folder } from "lucide-react";
+import { Plus, Edit2, Trash2, Folder, ArrowRight } from "lucide-react";
+import { Link } from "wouter";
 import {
   Dialog,
   DialogContent,
@@ -133,10 +134,16 @@ export default function Categories() {
                 {cat.description || "No description provided."}
               </p>
               
-              <div className="flex items-center gap-2 pt-4 border-t border-border">
+              <div className="flex items-center justify-between pt-4 border-t border-border">
                 <span className="px-3 py-1 bg-secondary rounded-lg text-sm font-medium">
-                  {cat.count} Items
+                  {cat.count} {cat.count === 1 ? "item" : "itens"}
                 </span>
+                <Link
+                  href={`/bookmarks?category=${encodeURIComponent(cat.name)}`}
+                  className="flex items-center gap-1 text-xs text-muted-foreground hover:text-primary transition-colors"
+                >
+                  Ver bookmarks <ArrowRight className="w-3 h-3" />
+                </Link>
               </div>
             </motion.div>
           ))}

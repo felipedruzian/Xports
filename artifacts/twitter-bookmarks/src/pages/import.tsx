@@ -8,7 +8,7 @@ import {
   MousePointerClick,
   ScrollText,
   Upload,
-  UserPlus,
+  AlertTriangle,
 } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
@@ -17,7 +17,6 @@ import {
   getGetProfilesQueryKey,
   getGetStatsQueryKey,
   useCreateBookmarks,
-  useCreateProfile,
 } from "@workspace/api-client-react";
 import { Layout } from "@/components/layout";
 import { useToast } from "@/hooks/use-toast";
@@ -25,10 +24,26 @@ import { useActiveProfile } from "@/hooks/use-active-profile";
 import { BOOKMARKS_SCRIPT } from "@/lib/bookmarks-collector-script";
 
 const steps = [
-  { icon: MousePointerClick, label: "Abra seus salvos", desc: "Use x.com/i/bookmarks na conta certa." },
-  { icon: ScrollText, label: "Abra o Console", desc: "F12 → Console (ou Ctrl+Shift+J)." },
-  { icon: Copy, label: "Cole o script", desc: "O arquivo já sai com o perfil logado embutido." },
-  { icon: Upload, label: "Importe no Xport", desc: "O perfil é criado ou atualizado automaticamente." },
+  {
+    icon: MousePointerClick,
+    label: "1. Abra seus Salvos no X",
+    desc: "Acesse x.com/i/bookmarks estando logado na conta que quer exportar.",
+  },
+  {
+    icon: ScrollText,
+    label: "2. Abra o Console",
+    desc: 'F12 → aba "Console". Se aparecer aviso de segurança, pode ser necessário digitar "allow pasting" antes de colar.',
+  },
+  {
+    icon: Copy,
+    label: "3. Cole e execute o script",
+    desc: "Cole o script abaixo e pressione Enter. Ele vai rolar a página automaticamente e pode demorar vários minutos se você tiver muitos bookmarks — não feche a aba.",
+  },
+  {
+    icon: Upload,
+    label: "4. Importe o arquivo",
+    desc: "O script baixa um JSON com seus bookmarks e dados do perfil. Selecione-o aqui para importar.",
+  },
 ];
 
 type ParsedImportPayload = {
@@ -60,11 +75,6 @@ export default function Import() {
   const [jsonInput, setJsonInput] = useState("");
   const [copied, setCopied] = useState(false);
   const [fileName, setFileName] = useState<string | null>(null);
-  const [manualProfile, setManualProfile] = useState({
-    displayName: "",
-    handle: "",
-    twitterUserId: "",
-  });
   const fileInputRef = useRef<HTMLInputElement>(null);
   const { toast } = useToast();
   const queryClient = useQueryClient();
@@ -95,27 +105,6 @@ export default function Import() {
     },
   });
 
-  const createProfile = useCreateProfile({
-    mutation: {
-      onSuccess: (profile) => {
-        setActiveProfileId(profile.id);
-        setManualProfile({ displayName: "", handle: "", twitterUserId: "" });
-        queryClient.invalidateQueries({ queryKey: getGetProfilesQueryKey() });
-        toast({
-          title: "Perfil criado",
-          description: `@${profile.handle} agora está ativo no Xport.`,
-        });
-      },
-      onError: (error) => {
-        toast({
-          title: "Falha ao criar perfil",
-          description: error.message,
-          variant: "destructive",
-        });
-      },
-    },
-  });
-
   const ready = jsonInput.trim().length > 0;
 
   return (
@@ -128,94 +117,18 @@ export default function Import() {
           </p>
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-[1.15fr_0.85fr] gap-6 mb-8">
-          <div className="glass-panel rounded-3xl p-6">
-            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-primary/80 mb-4">
-              Perfil ativo
-            </p>
-            {activeProfile ? (
-              <div className="space-y-2">
-                <h2 className="text-2xl font-display font-bold">{activeProfile.displayName}</h2>
-                <p className="text-muted-foreground">
-                  @{activeProfile.handle} · {activeProfile.bookmarkCount} bookmarks
-                </p>
-              </div>
-            ) : (
-              <div className="space-y-2">
-                <h2 className="text-2xl font-display font-bold">Nenhum perfil ativo</h2>
-                <p className="text-muted-foreground">
-                  Crie um perfil manualmente ou importe um JSON com o objeto <code>profile</code>.
-                </p>
-              </div>
-            )}
+        {activeProfile && (
+          <div className="mb-6 px-4 py-3 bg-primary/5 border border-primary/20 rounded-xl flex items-center gap-3 text-sm">
+            <span className="w-7 h-7 rounded-full bg-gradient-to-br from-primary to-blue-600 flex items-center justify-center text-white font-bold text-xs shrink-0">
+              {activeProfile.displayName.charAt(0)}
+            </span>
+            <span className="text-muted-foreground">
+              Perfil ativo: <strong className="text-foreground">@{activeProfile.handle}</strong> · {activeProfile.bookmarkCount} bookmarks
+            </span>
           </div>
+        )}
 
-          <div className="glass-panel rounded-3xl p-6">
-            <div className="flex items-center gap-2 mb-4">
-              <UserPlus className="w-5 h-5 text-primary" />
-              <h2 className="text-lg font-bold">Criar perfil manualmente</h2>
-            </div>
-            <div className="space-y-3">
-              <input
-                type="text"
-                placeholder="Nome exibido"
-                value={manualProfile.displayName}
-                onChange={(event) =>
-                  setManualProfile((current) => ({
-                    ...current,
-                    displayName: event.target.value,
-                  }))
-                }
-                className="w-full px-4 py-3 bg-secondary border border-border rounded-xl focus:ring-2 focus:ring-primary outline-none"
-              />
-              <input
-                type="text"
-                placeholder="@handle"
-                value={manualProfile.handle}
-                onChange={(event) =>
-                  setManualProfile((current) => ({
-                    ...current,
-                    handle: event.target.value,
-                  }))
-                }
-                className="w-full px-4 py-3 bg-secondary border border-border rounded-xl focus:ring-2 focus:ring-primary outline-none"
-              />
-              <input
-                type="text"
-                placeholder="Twitter user id (opcional)"
-                value={manualProfile.twitterUserId}
-                onChange={(event) =>
-                  setManualProfile((current) => ({
-                    ...current,
-                    twitterUserId: event.target.value,
-                  }))
-                }
-                className="w-full px-4 py-3 bg-secondary border border-border rounded-xl focus:ring-2 focus:ring-primary outline-none"
-              />
-              <button
-                onClick={() =>
-                  createProfile.mutate({
-                    data: {
-                      displayName: manualProfile.displayName,
-                      handle: manualProfile.handle,
-                      twitterUserId: manualProfile.twitterUserId || undefined,
-                    },
-                  })
-                }
-                disabled={
-                  createProfile.isPending ||
-                  !manualProfile.displayName.trim() ||
-                  !manualProfile.handle.trim()
-                }
-                className="w-full py-3 bg-primary text-primary-foreground rounded-xl font-medium disabled:opacity-40"
-              >
-                {createProfile.isPending ? "Criando..." : "Criar e selecionar perfil"}
-              </button>
-            </div>
-          </div>
-        </div>
-
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
           {steps.map((step, index) => (
             <motion.div
               key={step.label}
@@ -264,9 +177,17 @@ export default function Import() {
               <code>{BOOKMARKS_SCRIPT}</code>
             </pre>
 
-            <div className="mt-4 p-3 bg-amber-500/10 border border-amber-500/20 rounded-xl text-xs text-amber-400">
-              <strong>Dica:</strong> O arquivo baixado já inclui o perfil logado no X. Assim o Xport
-              consegue separar os bookmarks por conta mesmo sem tela de login.
+            <div className="mt-4 space-y-2">
+              <div className="p-3 bg-amber-500/10 border border-amber-500/20 rounded-xl text-xs text-amber-400 flex gap-2">
+                <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+                <span>
+                  <strong>Chrome/Edge:</strong> ao colar no console, pode aparecer a mensagem{" "}
+                  <em>"allow pasting"</em>. Digite exatamente isso e pressione Enter antes de colar o script.
+                </span>
+              </div>
+              <div className="p-3 bg-secondary/50 border border-border rounded-xl text-xs text-muted-foreground">
+                O script rola a página automaticamente para carregar todos os bookmarks — pode demorar vários minutos. O arquivo JSON baixado já inclui os dados do perfil logado.
+              </div>
             </div>
           </motion.div>
 

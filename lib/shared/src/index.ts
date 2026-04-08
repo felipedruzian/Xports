@@ -204,6 +204,8 @@ export const getBookmarksParamsSchema = z.object({
   search: z.string().optional(),
   page: z.coerce.number().int().positive().optional(),
   limit: z.coerce.number().int().positive().max(100).optional(),
+  sortBy: z.enum(["createdAt", "bookmarkedAt", "likeCount", "retweetCount"]).optional(),
+  sortOrder: z.enum(["asc", "desc"]).optional(),
 });
 
 export type GetBookmarksParams = z.infer<typeof getBookmarksParamsSchema>;

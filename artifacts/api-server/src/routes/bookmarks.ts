@@ -1,5 +1,5 @@
 import { Router, type IRouter } from "express";
-import { and, eq, ilike, inArray, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, ilike, inArray, or, sql } from "drizzle-orm";
 import { db, bookmarksTable, categoriesTable } from "@workspace/db";
 import {
   categorizeBodySchema,
@@ -532,6 +532,15 @@ router.get("/bookmarks", async (req, res): Promise<void> => {
     .from(bookmarksTable)
     .where(whereClause);
 
+  const sortColumn = {
+    createdAt: bookmarksTable.createdAt,
+    bookmarkedAt: bookmarksTable.bookmarkedAt,
+    likeCount: bookmarksTable.likeCount,
+    retweetCount: bookmarksTable.retweetCount,
+  }[query.data.sortBy ?? "createdAt"] ?? bookmarksTable.createdAt;
+
+  const sortFn = (query.data.sortOrder ?? "desc") === "asc" ? asc : desc;
+
   const rows = await db
     .select({
       bookmark: bookmarksTable,
@@ -540,7 +549,7 @@ router.get("/bookmarks", async (req, res): Promise<void> => {
     .from(bookmarksTable)
     .leftJoin(categoriesTable, eq(bookmarksTable.categoryId, categoriesTable.id))
     .where(whereClause)
-    .orderBy(sql`${bookmarksTable.createdAt} desc`)
+    .orderBy(sortFn(sortColumn))
     .limit(limit)
     .offset(offset);
 

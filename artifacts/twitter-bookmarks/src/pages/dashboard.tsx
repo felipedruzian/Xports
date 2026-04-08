@@ -3,15 +3,15 @@ import { useGetStats } from "@workspace/api-client-react";
 import { ProfileEmptyState } from "@/components/profile-empty-state";
 import { useActiveProfile } from "@/hooks/use-active-profile";
 import { motion } from "framer-motion";
-import { 
+import {
   BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell,
   PieChart, Pie
 } from "recharts";
-import { Bookmark, FolderOpen, AlertCircle } from "lucide-react";
+import { Bookmark, FolderOpen, AlertCircle, LogOut } from "lucide-react";
 import { Link } from "wouter";
 
 export default function Dashboard() {
-  const { activeProfile, activeProfileId } = useActiveProfile();
+  const { activeProfile, activeProfileId, setActiveProfileId } = useActiveProfile();
   const { data: stats, isLoading, error } = useGetStats(activeProfileId, {
     query: {
       enabled: Boolean(activeProfileId),
@@ -74,12 +74,13 @@ export default function Dashboard() {
               {activeProfile.displayName} (@{activeProfile.handle}) em resumo.
             </p>
           </div>
-          <Link 
-            href="/import" 
-            className="px-6 py-2.5 bg-primary text-primary-foreground rounded-xl font-medium shadow-lg shadow-primary/20 hover:shadow-primary/40 hover:-translate-y-0.5 transition-all"
+          <button
+            onClick={() => setActiveProfileId(null)}
+            className="flex items-center gap-2 px-4 py-2.5 bg-secondary text-muted-foreground rounded-xl font-medium hover:text-destructive hover:bg-destructive/10 transition-colors"
           >
-            Import More
-          </Link>
+            <LogOut className="w-4 h-4" />
+            Deslogar
+          </button>
         </div>
 
         {/* Stats Row */}
