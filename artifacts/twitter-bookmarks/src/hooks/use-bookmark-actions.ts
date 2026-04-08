@@ -47,6 +47,9 @@ export function useBookmarkActions() {
       onSuccess: () => {
         toast({ title: "Bookmark deleted" });
         invalidateBookmarks();
+      },
+      onError: () => {
+        toast({ title: "Error", description: "Failed to delete bookmark.", variant: "destructive" });
       }
     }
   });
