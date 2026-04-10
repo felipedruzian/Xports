@@ -18,6 +18,7 @@ import {
   normalizeHandle,
   upsertProfileIdentity,
 } from "../profiles";
+import { signSession } from "../auth";
 
 const router: IRouter = Router();
 
@@ -572,11 +573,14 @@ router.post("/bookmarks", async (req, res): Promise<void> => {
     return;
   }
 
-  const profile = parsed.data.profile
-    ? await upsertProfileIdentity(parsed.data.profile)
-    : await getRequiredProfile(req, res);
+  if (!parsed.data.profile) {
+    res.status(400).json(errorResponseSchema.parse({
+      error: "O arquivo de importação precisa conter dados do perfil (@handle, nome).",
+    }));
+    return;
+  }
 
-  if (!profile) return;
+  const profile = await upsertProfileIdentity(parsed.data.profile);
 
   let imported = 0;
   let skipped = 0;
@@ -617,11 +621,14 @@ router.post("/bookmarks", async (req, res): Promise<void> => {
     imported++;
   }
 
+  const sessionToken = await signSession({ profileId: profile.id, handle: profile.handle });
+
   res.status(201).json({
     imported,
     skipped,
     total: parsed.data.bookmarks.length,
     profile: await buildProfileResponse(profile),
+    sessionToken,
   });
 });
 

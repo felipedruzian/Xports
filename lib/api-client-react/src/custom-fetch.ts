@@ -8,7 +8,7 @@ export type BodyType<T> = T;
 
 const NO_BODY_STATUS = new Set([204, 205, 304]);
 const DEFAULT_JSON_ACCEPT = "application/json, application/problem+json";
-const ACTIVE_PROFILE_STORAGE_KEY = "xport.activeProfileId";
+const SESSION_TOKEN_STORAGE_KEY = "xport.sessionToken";
 
 function isRequest(input: RequestInfo | URL): input is Request {
   return typeof Request !== "undefined" && input instanceof Request;
@@ -45,17 +45,28 @@ function mergeHeaders(...sources: Array<HeadersInit | undefined>): Headers {
   return headers;
 }
 
-function readActiveProfileId(): string | null {
+export function readSessionToken(): string | null {
   if (typeof window === "undefined") return null;
 
   try {
-    const value = window.localStorage.getItem(ACTIVE_PROFILE_STORAGE_KEY);
-    if (!value) return null;
-    const parsed = Number(value);
-    return Number.isInteger(parsed) && parsed > 0 ? String(parsed) : null;
+    return window.localStorage.getItem(SESSION_TOKEN_STORAGE_KEY) || null;
   } catch {
     return null;
   }
+}
+
+export function writeSessionToken(token: string): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(SESSION_TOKEN_STORAGE_KEY, token);
+  } catch {}
+}
+
+export function removeSessionToken(): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.removeItem(SESSION_TOKEN_STORAGE_KEY);
+  } catch {}
 }
 
 function getMediaType(headers: Headers): string | null {
@@ -311,10 +322,10 @@ export async function customFetch<T = unknown>(
     headers.set("accept", DEFAULT_JSON_ACCEPT);
   }
 
-  if (!headers.has("x-xport-profile-id")) {
-    const activeProfileId = readActiveProfileId();
-    if (activeProfileId) {
-      headers.set("x-xport-profile-id", activeProfileId);
+  if (!headers.has("authorization")) {
+    const token = readSessionToken();
+    if (token) {
+      headers.set("authorization", `Bearer ${token}`);
     }
   }
 

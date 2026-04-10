@@ -48,4 +48,5 @@ export const config = {
     process.env.OLLAMA_BASE_URL?.trim() || "http://127.0.0.1:11434/v1",
   ollamaModel: process.env.OLLAMA_MODEL?.trim() || "llama3.2:3b",
   enabledAiProviders: parseProviders(process.env.AI_ENABLED_PROVIDERS),
+  sessionSecret: process.env.SESSION_SECRET?.trim() || "xport-dev-secret-change-in-production",
 };

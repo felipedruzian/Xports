@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useContext, useRef, useState } from "react";
 import { motion } from "framer-motion";
 import {
   Bookmark,
@@ -20,7 +20,8 @@ import {
 } from "@workspace/api-client-react";
 import { Layout } from "@/components/layout";
 import { useToast } from "@/hooks/use-toast";
-import { useActiveProfile } from "@/hooks/use-active-profile";
+import { ActiveProfileContext } from "@/hooks/use-active-profile";
+import { useAuth } from "@/hooks/use-auth";
 import { BOOKMARKS_SCRIPT } from "@/lib/bookmarks-collector-script";
 
 const steps = [
@@ -78,11 +79,16 @@ export default function Import() {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const { toast } = useToast();
   const queryClient = useQueryClient();
-  const { activeProfile, activeProfileId, setActiveProfileId } = useActiveProfile();
+  const { setSessionToken, isAuthenticated } = useAuth();
+  const profileCtx = useContext(ActiveProfileContext);
+  const activeProfile = profileCtx?.activeProfile ?? null;
+  const activeProfileId = profileCtx?.activeProfileId ?? null;
+  const setActiveProfileId = profileCtx?.setActiveProfileId ?? (() => {});
 
   const createBookmarks = useCreateBookmarks({
     mutation: {
       onSuccess: (data) => {
+        setSessionToken(data.sessionToken);
         setActiveProfileId(data.profile.id);
         queryClient.invalidateQueries({ queryKey: getGetProfilesQueryKey() });
         queryClient.invalidateQueries({ queryKey: getGetBookmarksQueryKey(data.profile.id) });
@@ -111,10 +117,21 @@ export default function Import() {
     <Layout>
       <div className="max-w-6xl mx-auto">
         <div className="mb-8">
-          <h1 className="text-4xl font-display font-bold text-foreground">Importar bookmarks</h1>
-          <p className="text-muted-foreground mt-2 text-lg">
-            O Xport agora separa tudo por perfil. O script exporta os bookmarks junto com a conta logada no X.
-          </p>
+          {!isAuthenticated ? (
+            <>
+              <h1 className="text-4xl font-display font-bold text-foreground">Bem-vindo ao Xports</h1>
+              <p className="text-muted-foreground mt-2 text-lg">
+                Para acessar seus bookmarks, importe o arquivo exportado pelo script do X. Isso vincula este navegador à sua conta.
+              </p>
+            </>
+          ) : (
+            <>
+              <h1 className="text-4xl font-display font-bold text-foreground">Importar bookmarks</h1>
+              <p className="text-muted-foreground mt-2 text-lg">
+                O Xports separa tudo por perfil. O script exporta os bookmarks junto com a conta logada no X.
+              </p>
+            </>
+          )}
         </div>
 
         {activeProfile && (

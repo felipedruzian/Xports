@@ -93,6 +93,7 @@ export const importResultSchema = z.object({
   skipped: z.number(),
   total: z.number(),
   profile: profileSchema,
+  sessionToken: z.string(),
 });
 
 export type ImportResult = z.infer<typeof importResultSchema>;

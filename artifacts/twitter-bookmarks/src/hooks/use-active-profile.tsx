@@ -8,6 +8,7 @@ import {
   type ReactNode,
 } from "react";
 import { useGetProfiles, type Profile } from "@workspace/api-client-react";
+import { useAuth } from "@/hooks/use-auth";
 
 const ACTIVE_PROFILE_STORAGE_KEY = "xport.activeProfileId";
 
@@ -20,7 +21,7 @@ type ActiveProfileContextValue = {
   setActiveProfileId: (profileId: number | null) => void;
 };
 
-const ActiveProfileContext = createContext<ActiveProfileContextValue | null>(null);
+export const ActiveProfileContext = createContext<ActiveProfileContextValue | null>(null);
 
 function readStoredProfileId(): number | null {
   if (typeof window === "undefined") return null;
@@ -36,11 +37,13 @@ function readStoredProfileId(): number | null {
 }
 
 export function ActiveProfileProvider({ children }: { children: ReactNode }) {
+  const { isAuthenticated } = useAuth();
   const [activeProfileId, setActiveProfileIdState] = useState<number | null>(() =>
     readStoredProfileId(),
   );
   const profilesQuery = useGetProfiles({
     query: {
+      enabled: isAuthenticated,
       staleTime: 30_000,
     },
   });
@@ -101,12 +104,15 @@ export function ActiveProfileProvider({ children }: { children: ReactNode }) {
   );
 }
 
+const EMPTY_PROFILE_CONTEXT: ActiveProfileContextValue = {
+  profiles: [],
+  activeProfileId: null,
+  activeProfile: null,
+  isLoading: false,
+  error: null,
+  setActiveProfileId: () => {},
+};
+
 export function useActiveProfile() {
-  const context = useContext(ActiveProfileContext);
-
-  if (!context) {
-    throw new Error("useActiveProfile must be used inside ActiveProfileProvider.");
-  }
-
-  return context;
+  return useContext(ActiveProfileContext) ?? EMPTY_PROFILE_CONTEXT;
 }

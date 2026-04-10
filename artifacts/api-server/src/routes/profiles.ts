@@ -1,40 +1,18 @@
 import { Router, type IRouter } from "express";
-import { eq, sql } from "drizzle-orm";
-import { db, bookmarksTable, profilesTable } from "@workspace/db";
 import {
   createProfileBodySchema,
   errorResponseSchema,
   profileSchema,
 } from "@workspace/shared";
-import { buildProfileResponse, upsertProfileIdentity } from "../profiles";
+import { buildProfileResponse, getRequiredProfile, upsertProfileIdentity } from "../profiles";
 
 const router: IRouter = Router();
 
-router.get("/profiles", async (_req, res): Promise<void> => {
-  const rows = await db
-    .select({
-      profile: profilesTable,
-      bookmarkCount: sql<number>`cast(count(${bookmarksTable.id}) as integer)`,
-    })
-    .from(profilesTable)
-    .leftJoin(bookmarksTable, eq(bookmarksTable.profileId, profilesTable.id))
-    .groupBy(profilesTable.id)
-    .orderBy(profilesTable.displayName, profilesTable.handle);
+router.get("/profiles", async (req, res): Promise<void> => {
+  const profile = await getRequiredProfile(req, res);
+  if (!profile) return;
 
-  res.json(
-    rows.map(({ profile, bookmarkCount }) =>
-      profileSchema.parse({
-        id: profile.id,
-        twitterUserId: profile.twitterUserId ?? null,
-        handle: profile.handle,
-        displayName: profile.displayName,
-        avatarUrl: profile.avatarUrl ?? null,
-        bookmarkCount,
-        createdAt: profile.createdAt.toISOString(),
-        updatedAt: profile.updatedAt.toISOString(),
-      }),
-    ),
-  );
+  res.json([profileSchema.parse(await buildProfileResponse(profile))]);
 });
 
 router.post("/profiles", async (req, res): Promise<void> => {

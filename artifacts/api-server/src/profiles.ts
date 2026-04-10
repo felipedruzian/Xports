@@ -92,37 +92,13 @@ export async function upsertProfileIdentity(input: ProfileIdentity): Promise<Pro
   return created;
 }
 
-function readProfileIdCandidate(req: Request): string | number | null {
-  const body = req.body && typeof req.body === "object"
-    ? (req.body as Record<string, unknown>)
-    : null;
-
-  return (
-    req.header("x-xport-profile-id") ??
-    (typeof req.query.profileId === "string" ? req.query.profileId : null) ??
-    (typeof body?.profileId === "number" || typeof body?.profileId === "string"
-      ? body.profileId
-      : null)
-  );
-}
-
 export async function getRequiredProfile(req: Request, res: Response): Promise<ProfileRow | null> {
-  const candidate = readProfileIdCandidate(req);
+  const profileId = req.authProfileId;
 
-  if (candidate === null) {
-    res.status(400).json(
+  if (!profileId) {
+    res.status(401).json(
       errorResponseSchema.parse({
-        error: "Selecione um perfil antes de continuar.",
-      }),
-    );
-    return null;
-  }
-
-  const profileId = Number(candidate);
-  if (!Number.isInteger(profileId) || profileId <= 0) {
-    res.status(400).json(
-      errorResponseSchema.parse({
-        error: "profileId inválido.",
+        error: "Autenticação necessária.",
       }),
     );
     return null;
@@ -135,9 +111,9 @@ export async function getRequiredProfile(req: Request, res: Response): Promise<P
     .limit(1);
 
   if (!profile) {
-    res.status(404).json(
+    res.status(401).json(
       errorResponseSchema.parse({
-        error: "Perfil não encontrado.",
+        error: "Sessão inválida.",
       }),
     );
     return null;

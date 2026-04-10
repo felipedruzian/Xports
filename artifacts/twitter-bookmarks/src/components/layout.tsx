@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useActiveProfile } from "@/hooks/use-active-profile";
+import { useAuth } from "@/hooks/use-auth";
 
 interface LayoutProps {
   children: ReactNode;
@@ -48,6 +49,7 @@ export function Layout({ children }: LayoutProps) {
     profiles,
     setActiveProfileId,
   } = useActiveProfile();
+  const { logout } = useAuth();
 
   return (
     <div className="flex h-screen bg-background overflow-hidden selection:bg-primary/30">
@@ -155,8 +157,8 @@ export function Layout({ children }: LayoutProps) {
                 Importar
               </Link>
               <button
-                onClick={() => setActiveProfileId(null)}
-                title="Deslogar do perfil ativo"
+                onClick={logout}
+                title="Encerrar sessão"
                 className="flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-secondary text-muted-foreground text-sm font-medium hover:text-destructive hover:bg-destructive/10 transition-colors"
               >
                 <LogOut className="w-3.5 h-3.5" />
