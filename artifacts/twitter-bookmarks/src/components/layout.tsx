@@ -6,8 +6,7 @@ import {
   Download,
   LayoutDashboard,
   LogOut,
-  Tags,
-  UploadCloud,
+  RefreshCw,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useActiveProfile } from "@/hooks/use-active-profile";
@@ -20,8 +19,7 @@ interface LayoutProps {
 const navItems = [
   { name: "Dashboard", href: "/", icon: LayoutDashboard },
   { name: "Bookmarks", href: "/bookmarks", icon: Bookmark },
-  { name: "Categorias", href: "/categories", icon: Tags },
-  { name: "Importar", href: "/import", icon: UploadCloud },
+  { name: "Sync", href: "/sync", icon: RefreshCw },
   { name: "Exportar", href: "/export", icon: Download },
 ];
 
@@ -110,51 +108,25 @@ export function Layout({ children }: LayoutProps) {
               <ProfileBadge name={activeProfile?.displayName ?? "Xport"} />
               <div className="flex-1 overflow-hidden">
                 <p className="text-sm font-medium truncate">
-                  {activeProfile?.displayName ?? "Nenhum perfil ativo"}
+                  {activeProfile?.displayName ?? "Sessão local"}
                 </p>
                 <p className="text-xs text-muted-foreground truncate">
                   {activeProfile
                     ? `@${activeProfile.handle} · ${activeProfile.bookmarkCount} bookmarks`
                     : isLoading
-                      ? "Carregando perfis..."
-                      : "Importe um JSON para começar"}
+                      ? "Carregando…"
+                      : "Aguardando sync do fieldtheory"}
                 </p>
               </div>
             </div>
 
-            <div className="space-y-2">
-              <label className="text-[11px] uppercase tracking-[0.16em] text-muted-foreground">
-                Perfil ativo
-              </label>
-              <select
-                value={activeProfileId ?? ""}
-                onChange={(event) =>
-                  setActiveProfileId(
-                    event.target.value ? Number(event.target.value) : null,
-                  )
-                }
-                className="w-full px-3 py-2 bg-background/80 border border-border rounded-xl text-sm focus:ring-2 focus:ring-primary outline-none"
-                disabled={profiles.length === 0}
-              >
-                {profiles.length === 0 ? (
-                  <option value="">Nenhum perfil conectado</option>
-                ) : (
-                  profiles.map((profile) => (
-                    <option key={profile.id} value={profile.id}>
-                      {profile.displayName} (@{profile.handle})
-                    </option>
-                  ))
-                )}
-              </select>
-            </div>
-
             <div className="flex gap-2">
               <Link
-                href="/import"
+                href="/sync"
                 className="flex-1 flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-primary text-primary-foreground text-sm font-medium hover:opacity-90"
               >
-                <UploadCloud className="w-3.5 h-3.5" />
-                Importar
+                <RefreshCw className="w-3.5 h-3.5" />
+                Status do sync
               </Link>
               <button
                 onClick={logout}
@@ -200,8 +172,8 @@ export function Layout({ children }: LayoutProps) {
             <Link href="/bookmarks" className="text-muted-foreground">
               <Bookmark className="w-5 h-5" />
             </Link>
-            <Link href="/import" className="text-muted-foreground">
-              <UploadCloud className="w-5 h-5" />
+            <Link href="/sync" className="text-muted-foreground">
+              <RefreshCw className="w-5 h-5" />
             </Link>
           </div>
         </div>

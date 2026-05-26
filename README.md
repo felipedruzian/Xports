@@ -1,32 +1,30 @@
-# Xport
+# Xports
 
-Self-hosted bookmarks organizer for X/Twitter. The app runs locally on your LAN, stores data in Postgres, and can categorize bookmarks with either OpenAI or Ollama.
+Self-hosted viewer for X/Twitter bookmarks exported by the FieldTheory pipeline. The app runs locally on the LAN, reads the synced FieldTheory bookmark dataset, and keeps local annotations/session data in Postgres.
 
 ## What This Version Includes
 
-- Browser-console collector for X/Twitter bookmarks
-- Multi-profile organization: each imported account gets its own profile inside Xport
-- Local import, browse, edit, categorize and export flows
-- Media download proxy for images, GIFs and videos already captured in bookmark metadata
-- Open access on the LAN: no login or password screen
-- AI categorization with a provider selector in the UI
+- Read-only FieldTheory bookmark source from `FT_DATA_DIR`
+- Dashboard, bookmark browser, sync status, and JSON/CSV export screens
+- Local annotations/tags stored in Postgres
+- Open LAN access with lightweight local session tokens
+- Media URLs surfaced from the captured bookmark metadata
 
-This refactor intentionally focuses on bookmarks only. The old profile-tweets flow was removed from the active app.
+This refactor intentionally focuses on browsing and exporting bookmarks from the current FieldTheory dataset. The old collector/import/AI categorization/profile-tweets flows are not active in this branch.
 
-## How Profiles Work
+## Data Source
 
-- Each browser on your network can use a different active profile.
-- The collector script now exports a `profile` object together with `bookmarks`.
-- When you import that JSON, Xport creates or updates the corresponding profile automatically.
-- Old JSON files without `profile` metadata can still be imported into the profile currently selected in the UI.
+- Default host source: `/home/felip/syncthing/ft-bookmarks`
+- Default container mount: `/data/ft-bookmarks`
+- Required files: `bookmarks.db`, `bookmarks.jsonl`, `bookmarks-meta.json`
+- Current smoke target: `FT_OWNER_HANDLE=fieldtheory`
 
 ## Quick Start With Docker Compose
 
 1. Copy `.env.example` to `.env`.
-2. Set the Postgres credentials in `.env`.
-3. If you want OpenAI categorization, set `OPENAI_API_KEY`.
-4. If you want Ollama categorization from the Docker container, keep `OLLAMA_BASE_URL=http://host.docker.internal:11434/v1` and make sure Ollama is running on the host.
-5. Start the stack:
+2. Set the Postgres credentials and `SESSION_SECRET` in `.env`.
+3. Confirm `FT_DATA_DIR_HOST` points to the synced FieldTheory data directory, or keep the default.
+4. Start the stack:
 
 ```bash
 docker compose up --build -d
@@ -37,7 +35,7 @@ The app will be available at `http://<your-host>:3000` unless you changed `APP_P
 ## Local Development
 
 1. Copy `.env.example` to `.env`.
-2. Point `DATABASE_URL` to your local Postgres instance.
+2. Point `DATABASE_URL` to your local Postgres instance and `FT_DATA_DIR` to the FieldTheory data directory.
 3. Install dependencies:
 
 ```bash
@@ -65,10 +63,12 @@ pnpm run typecheck
 pnpm run build
 pnpm run migrate
 pnpm run start
+docker compose up --build -d app
+docker compose logs --tail=160 app db
 ```
 
 ## Notes
 
-- The app is intentionally open on the LAN. Profile separation is organizational, not a strong security boundary.
-- In production, access it through the same host/port the backend serves.
-- AI provider/model selection happens in the bookmarks page when running auto-categorization.
+- The app is intentionally open on the LAN; do not expose it directly to the public internet.
+- Media files are not mirrored by this app yet. It currently shows captured media URLs from the FieldTheory metadata.
+- In production, access it through the same host/port the backend serves, usually `http://<host>:3000`.

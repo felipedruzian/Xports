@@ -56,3 +56,8 @@ Thumbs.db
 
 # Local captured content
 attached_assets/
+
+# Local agent/runtime notes
+.opencode/
+memory/
+thoughts/

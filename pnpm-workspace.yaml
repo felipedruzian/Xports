@@ -6,6 +6,10 @@ packages:
   - lib/shared
   - scripts
 
+allowBuilds:
+  better-sqlite3: true
+  esbuild: true
+
 autoInstallPeers: false
 
 catalog:
@@ -33,6 +37,7 @@ minimumReleaseAge: 1440
 
 onlyBuiltDependencies:
   - '@swc/core'
+  - better-sqlite3
   - esbuild
   - msw
   - unrs-resolver

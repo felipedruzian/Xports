@@ -1,7 +1,7 @@
 services:
   db:
     image: postgres:17-alpine
-    restart: unless-stopped
+    restart: "no"
     env_file:
       - .env
     environment:
@@ -21,7 +21,7 @@ services:
   app:
     build:
       context: .
-    restart: unless-stopped
+    restart: "no"
     depends_on:
       db:
         condition: service_healthy
@@ -30,8 +30,9 @@ services:
     environment:
       NODE_ENV: production
       DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
-    extra_hosts:
-      - "host.docker.internal:host-gateway"
+      FT_DATA_DIR: /data/ft-bookmarks
+    volumes:
+      - ${FT_DATA_DIR_HOST:-/home/felip/syncthing/ft-bookmarks}:/data/ft-bookmarks:ro
     ports:
       - "${APP_PORT:-3000}:${APP_PORT:-3000}"
 

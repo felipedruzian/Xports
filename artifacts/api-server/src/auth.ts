@@ -38,17 +38,15 @@ export async function verifySession(token: string): Promise<SessionPayload | nul
 }
 
 const PUBLIC_PATHS: Array<[string, string]> = [
-  ["POST", "/bookmarks"],
-  ["GET", "/health"],
-  ["GET", "/ai/options"],
-  ["POST", "/profiles"],
+  ["GET", "/healthz"],
+  ["POST", "/auth/session"],
+  ["GET", "/sync/status"],
 ];
 
 export async function authMiddleware(req: Request, res: Response, next: NextFunction): Promise<void> {
   const isPublic = PUBLIC_PATHS.some(
     ([method, path]) => req.method === method && req.path === path,
   );
-
   if (isPublic) {
     next();
     return;
@@ -56,13 +54,13 @@ export async function authMiddleware(req: Request, res: Response, next: NextFunc
 
   const authHeader = req.header("Authorization");
   if (!authHeader?.startsWith("Bearer ")) {
-    res.status(401).json(errorResponseSchema.parse({ error: "Autenticação necessária. Importe seus bookmarks para acessar." }));
+    res.status(401).json(errorResponseSchema.parse({ error: "Autenticação necessária." }));
     return;
   }
 
   const session = await verifySession(authHeader.slice(7));
   if (!session) {
-    res.status(401).json(errorResponseSchema.parse({ error: "Sessão inválida ou expirada. Reimporte seus bookmarks." }));
+    res.status(401).json(errorResponseSchema.parse({ error: "Sessão inválida ou expirada." }));
     return;
   }
 

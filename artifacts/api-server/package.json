@@ -12,14 +12,15 @@
   "dependencies": {
     "@workspace/db": "workspace:*",
     "@workspace/shared": "workspace:*",
+    "better-sqlite3": "^12.9.0",
     "cookie-parser": "^1.4.7",
     "dotenv": "catalog:",
     "drizzle-orm": "catalog:",
     "express": "^5",
-    "jose": "^6.2.2",
-    "openai": "^6.29.0"
+    "jose": "^6.2.2"
   },
   "devDependencies": {
+    "@types/better-sqlite3": "^7.6.13",
     "@types/cookie-parser": "^1.4.10",
     "@types/express": "^5.0.6",
     "@types/node": "catalog:",

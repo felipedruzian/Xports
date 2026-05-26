@@ -2,15 +2,23 @@ import {
   createContext,
   useCallback,
   useContext,
+  useEffect,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
-import { readSessionToken, writeSessionToken, removeSessionToken } from "@workspace/api-client-react";
+import {
+  readSessionToken,
+  removeSessionToken,
+  useStartSession,
+  writeSessionToken,
+} from "@workspace/api-client-react";
 
 type AuthContextValue = {
   isAuthenticated: boolean;
   sessionToken: string | null;
-  setSessionToken: (token: string) => void;
+  isStarting: boolean;
+  error: Error | null;
   logout: () => void;
 };
 
@@ -20,15 +28,30 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [sessionToken, setSessionTokenState] = useState<string | null>(() =>
     readSessionToken(),
   );
+  const [error, setError] = useState<Error | null>(null);
+  const startedRef = useRef(false);
+  const startSession = useStartSession();
 
-  const setSessionToken = useCallback((token: string) => {
-    writeSessionToken(token);
-    setSessionTokenState(token);
-  }, []);
+  useEffect(() => {
+    if (sessionToken) return;
+    if (startedRef.current) return;
+    startedRef.current = true;
+    startSession.mutate(undefined, {
+      onSuccess: (data) => {
+        writeSessionToken(data.sessionToken);
+        setSessionTokenState(data.sessionToken);
+      },
+      onError: (err) => {
+        setError(err as unknown as Error);
+        startedRef.current = false;
+      },
+    });
+  }, [sessionToken, startSession]);
 
   const logout = useCallback(() => {
     removeSessionToken();
     setSessionTokenState(null);
+    startedRef.current = false;
   }, []);
 
   return (
@@ -36,7 +59,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       value={{
         isAuthenticated: Boolean(sessionToken),
         sessionToken,
-        setSessionToken,
+        isStarting: startSession.isPending,
+        error,
         logout,
       }}
     >

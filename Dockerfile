@@ -2,6 +2,10 @@ FROM node:24-bookworm-slim AS base
 
 ENV PNPM_HOME="/pnpm"
 ENV PATH="$PNPM_HOME:$PATH"
+# The root preinstall guard checks npm_config_user_agent to reject npm/yarn.
+# Corepack's pnpm shim in this Docker image does not propagate that value into
+# lifecycle scripts, so make the intended package manager explicit for builds.
+ENV npm_config_user_agent="pnpm/docker"
 
 RUN corepack enable
 
